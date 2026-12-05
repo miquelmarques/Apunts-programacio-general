@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chuleta IF y bucles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: hoja de referencia técnica, densa y ordenada
+   IDEA horario suizo: filas = estructuras, columnas = lenguajes, como una tabla de salidas
+   PICTURE la propia tabla comparativa, a todo el ancho
+   COLOUR blanco, negro, rojo señal #e4002b, un gris; noche #0e0e0e
+   TYPE Archivo ancho 800 para títulos + Archivo; JetBrains Mono para el código
+   LAYOUT título a la izquierda con regla gruesa; tabla debajo a todo el ancho; en móvil, cada estructura en bloques */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--red:light-dark(#e4002b,#ff4d5e);--grey:light-dark(#f2f2f2,#1b1b1b);--line:light-dark(#d6d6d6,#333);--mute:light-dark(#5a5a5a,#a5a5a5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(4vw,16px)}
+h1,h2{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-top:10px solid var(--ink)}
+header .in{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 40px;align-items:end}
+h1{font-size:clamp(32px,5vw,52px)}
+h1 span{color:var(--red)}
+.sub{margin:10px 0 0;color:var(--mute);max-width:62ch}
+.langs{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.langs button{font:600 14px Archivo,sans-serif;padding:10px 14px;min-height:44px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.langs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.langs button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media(max-width:800px){header .in{grid-template-columns:minmax(0,1fr)}.langs{justify-content:flex-start}}
+</style>
+<header class="band">
+  <div class="in">
+    <div>
+      <h1>IF, FOR y WHILE<br><span>en 5 lenguajes</span></h1>
+      <p class="sub">Python, Bash, JavaScript, PHP y PowerShell, lado a lado. Todos los ejemplos hacen lo mismo: comparan <code>x</code> con 5 y recorren de 0 a 4.</p>
+    </div>
+    <div class="langs" id="langs" role="group" aria-label="Mostrar lenguajes"></div>
+  </div>
+</header>
+
+<style>
+main{max-width:1400px;margin:0 auto;padding:0 max(4vw,16px) 24px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:900px}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:12px 10px}
+thead th{font:800 15px Archivo,sans-serif;font-stretch:112%;border-bottom:4px solid var(--ink);padding-bottom:8px}
+tbody th{width:150px;font-weight:600;font-size:15px}
+tbody th small{display:block;font-weight:400;color:var(--mute);font-size:13px;margin-top:2px}
+td pre{margin:0;background:var(--grey);padding:10px 12px;font-size:13px;line-height:1.5;white-space:pre;overflow-x:auto;position:relative}
+.c{display:block;margin-top:6px;font:600 13px Archivo,sans-serif;color:var(--mute);background:none;border:0;padding:4px 0;cursor:pointer;min-height:32px}
+.c:hover,.c:focus-visible{color:var(--red)}
+.k{color:var(--red);font-weight:600}
+.hide{display:none}
+@media(max-width:700px){
+  table{min-width:0}
+  thead{display:none}
+  tbody tr{display:block;border-top:4px solid var(--ink);padding-top:10px;margin-bottom:22px}
+  tbody th{display:block;width:auto;border:0;padding:0 0 6px;font-size:18px}
+  tbody td{display:block;border:0;padding:6px 0}
+  tbody td::before{content:attr(data-l);display:block;font-weight:600;font-size:14px;margin-bottom:4px}
+  tbody td.hide{display:none}
+}
+</style>
+<main>
+  <div class="scroll">
+    <table id="t">
+      <thead><tr id="head"><th>Estructura</th></tr></thead>
+      <tbody id="body"></tbody>
+    </table>
+  </div>
+</main>
+
+<style>
+.notes{background:var(--grey)}
+.notes .in{max-width:1400px;margin:0 auto}
+.notes h2{font-size:clamp(24px,3vw,32px);margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px 32px}
+.grid div{border-top:3px solid var(--ink);padding-top:10px}
+.grid h3{margin:0 0 6px;font-size:17px}
+.grid p{margin:0;font-size:15px}
+</style>
+<section class="notes band">
+  <div class="in">
+    <h2>Lo que más se olvida</h2>
+    <div class="grid">
+      <div><h3>Python</h3><p>No hay llaves: el bloque lo marca la <b>sangría</b> y los <code>:</code> al final de la línea. Es <code>elif</code>, no <code>else if</code>.</p></div>
+      <div><h3>Bash</h3><p>Espacios obligatorios dentro de <code>[ ]</code>. Números con <code>-gt -lt -eq</code>, texto con <code>=</code> y <code>!=</code>. Se cierra con <code>fi</code> y <code>done</code>.</p></div>
+      <div><h3>JavaScript</h3><p>Usa <code>===</code> (compara también el tipo). <code>for...of</code> recorre valores; <code>for...in</code> recorre índices o claves.</p></div>
+      <div><h3>PHP</h3><p>Todas las variables con <code>$</code> y cada instrucción termina en <code>;</code>. Es <code>elseif</code> junto, y <code>foreach ($lista as $item)</code>.</p></div>
+      <div><h3>PowerShell</h3><p>Nunca <code>&gt;</code> ni <code>&lt;</code> para comparar (son redirecciones): usa <code>-gt -lt -eq -ne</code>. Es <code>foreach ($item in $lista)</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const L=["Python","Bash","JavaScript","PHP","PowerShell"];
+const R=[
+ {t:"Comparadores",s:"igual, distinto, mayor, menor…",c:[
+`==  !=  >  <  >=  <=
+and  or  not`,
+`# números
+-eq -ne -gt -lt -ge -le
+# texto
+=  !=   -z (vacío)
+&&  ||  !`,
+`===  !==  >  <  >=  <=
+&&  ||  !`,
+`==  ===  !=  >  <  >=  <=
+&&  ||  !`,
+`-eq -ne -gt -lt -ge -le
+-and  -or  -not`]},
+ {t:"if",s:"condición simple",c:[
+`if x > 5:
+    print("mayor")`,
+`if [ "$x" -gt 5 ]; then
+  echo "mayor"
+fi`,
+`if (x > 5) {
+  console.log("mayor");
+}`,
+`if ($x > 5) {
+  echo "mayor";
+}`,
+`if ($x -gt 5) {
+  Write-Host "mayor"
+}`]},
+ {t:"if / else if / else",s:"varias ramas",c:[
+`if x > 5:
+    print("mayor")
+elif x == 5:
+    print("igual")
+else:
+    print("menor")`,
+`if [ "$x" -gt 5 ]; then
+  echo "mayor"
+elif [ "$x" -eq 5 ]; then
+  echo "igual"
+else
+  echo "menor"
+fi`,
+`if (x > 5) {
+  console.log("mayor");
+} else if (x === 5) {
+  console.log("igual");
+} else {
+  console.log("menor");
+}`,
+`if ($x > 5) {
+  echo "mayor";
+} elseif ($x == 5) {
+  echo "igual";
+} else {
+  echo "menor";
+}`,
+`if ($x -gt 5) {
+  Write-Host "mayor"
+} elseif ($x -eq 5) {
+  Write-Host "igual"
+} else {
+  Write-Host "menor"
+}`]},
+ {t:"for con contador",s:"de 0 a 4",c:[
+`for i in range(5):
+    print(i)`,
+`for ((i=0; i<5; i++)); do
+  echo "$i"
+done
+
+# o bien
+for i in {0..4}; do
+  echo "$i"
+done`,
+`for (let i = 0; i < 5; i++) {
+  console.log(i);
+}`,
+`for ($i = 0; $i < 5; $i++) {
+  echo $i;
+}`,
+`for ($i = 0; $i -lt 5; $i++) {
+  Write-Host $i
+}`]},
+ {t:"for each",s:"recorrer una lista",c:[
+`lista = ["a", "b", "c"]
+for item in lista:
+    print(item)`,
+`lista=("a" "b" "c")
+for item in "\${lista[@]}"; do
+  echo "$item"
+done
+
+# ficheros
+for f in *.txt; do
+  echo "$f"
+done`,
+`const lista = ["a", "b", "c"];
+for (const item of lista) {
+  console.log(item);
+}`,
+`$lista = ["a", "b", "c"];
+foreach ($lista as $item) {
+  echo $item;
+}`,
+`$lista = "a", "b", "c"
+foreach ($item in $lista) {
+  Write-Host $item
+}`]},
+ {t:"while",s:"mientras se cumpla",c:[
+`i = 0
+while i < 5:
+    print(i)
+    i += 1`,
+`i=0
+while [ "$i" -lt 5 ]; do
+  echo "$i"
+  ((i++))
+done`,
+`let i = 0;
+while (i < 5) {
+  console.log(i);
+  i++;
+}`,
+`$i = 0;
+while ($i < 5) {
+  echo $i;
+  $i++;
+}`,
+`$i = 0
+while ($i -lt 5) {
+  Write-Host $i
+  $i++
+}`]},
+ {t:"Salir / saltar",s:"dentro de un bucle",c:[
+`break      # sale
+continue   # siguiente vuelta`,
+`break
+continue`,
+`break;
+continue;`,
+`break;
+continue;`,
+`break
+continue`]}
+];
+const esc=s=>s.replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const kw=/\b(if|elif|else|elseif|fi|then|for|foreach|in|as|do|done|while|range|let|const|break|continue|and|or|not)\b/g;
+const hl=s=>esc(s).split("\n").map(l=>{const i=l.indexOf("#");return i>=0&&!l.includes("${")?l.slice(0,i).replace(kw,'<span class="k">$1</span>')+'<span style="color:var(--mute)">'+l.slice(i)+'</span>':l.replace(kw,'<span class="k">$1</span>')}).join("\n");
+const on=L.map(()=>true);
+const head=document.getElementById("head"),body=document.getElementById("body"),langs=document.getElementById("langs");
+head.innerHTML+=L.map((l,i)=>`<th data-i="${i}">${l}</th>`).join("");
+body.innerHTML=R.map((r,ri)=>`<tr><th>${esc(r.t)}<small>${esc(r.s)}</small></th>${r.c.map((c,i)=>`<td data-i="${i}" data-l="${L[i]}"><pre>${hl(c)}</pre><button class="c" data-r="${ri}" data-i="${i}">Copiar</button></td>`).join("")}</tr>`).join("");
+langs.innerHTML=L.map((l,i)=>`<button aria-pressed="true" data-i="${i}" id="lang-${i}">${l}</button>`).join("");
+const apply=()=>document.querySelectorAll("[data-i]").forEach(el=>{if(el.closest("#langs"))return;el.classList.toggle("hide",!on[+el.dataset.i])});
+langs.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.i;on[i]=!on[i];if(!on.some(Boolean))on[i]=true;b.setAttribute("aria-pressed",on[i]);apply();try{localStorage.setItem("langs",JSON.stringify(on))}catch(_){}});
+try{const s=JSON.parse(localStorage.getItem("langs"));if(Array.isArray(s)&&s.length===L.length&&s.some(Boolean)){s.forEach((v,i)=>on[i]=!!v);langs.querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-pressed",on[i]))}}catch(_){}
+apply();
+body.addEventListener("click",async e=>{const b=e.target.closest(".c");if(!b)return;try{await navigator.clipboard.writeText(R[+b.dataset.r].c[+b.dataset.i]);b.textContent="Copiado ✓"}catch(_){b.textContent="No se pudo copiar"}setTimeout(()=>b.textContent="Copiar",1500)});
+}
+</script>
+</body>
+</html>
