@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS Lambda Security: Lambda dins d'una VPC amb RDS, Secrets Manager i S3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Mateix estil que chuleta-if-bucles.html: blanc, negre, vermell senyal, gris */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--red:light-dark(#e4002b,#ff4d5e);--grey:light-dark(#f2f2f2,#1b1b1b);--line:light-dark(#d6d6d6,#333);--mute:light-dark(#5a5a5a,#a5a5a5)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:0}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+header{border-top:10px solid var(--ink);padding:clamp(24px,4vw,56px) max(4vw,16px) 8px}
+header .in,main{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,50px)}
+h1 span{color:var(--red)}
+.sub{margin:12px 0 0;color:var(--mute);max-width:70ch}
+main{padding:0 max(4vw,16px) 48px}
+section{border-top:4px solid var(--ink);margin-top:40px;padding-top:16px}
+h2{font-size:clamp(22px,3vw,30px);margin-bottom:12px}
+h2 b{color:var(--red);margin-right:10px}
+h3{font-size:18px;margin:22px 0 8px}
+p,li{max-width:78ch}
+figure{margin:16px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);display:block}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+pre{background:var(--grey);padding:12px 14px;font-size:13.5px;line-height:1.5;overflow-x:auto;margin:10px 0}
+p code,li code,td code{background:var(--grey);padding:1px 5px;font-size:.9em}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:9px 8px;font-size:15px}
+thead th{border-bottom:3px solid var(--ink)}
+.scroll{overflow-x:auto}
+.note{border-left:6px solid var(--red);padding:8px 14px;background:var(--grey);margin:14px 0}
+ol.steps li{margin-bottom:8px}
+.del{color:var(--mute);text-decoration:line-through}
+.add{color:var(--red);font-weight:600}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="in">
+    <h1>Lambda Security<br><span>Lambda + RDS + Secrets Manager + S3 dins d'una VPC</span></h1>
+    <p class="sub">Laboratori d'AWS SimuLearn (Skill Builder). Una funció Lambda en subxarxes privades llegeix les credencials de la base de dades a Secrets Manager, fa una consulta a RDS MySQL i desa el resultat a un bucket S3. Tot sense sortir a Internet, gràcies als <em>VPC endpoints</em>.</p>
+  </div>
+</header>
+
+<main>
+
+<section>
+  <h2><b>1</b>Arquitectura</h2>
+  <figure>
+    <img src="img/arquitectura-lambda-security.png" alt="Diagrama: Lambda en una subxarxa privada de la VPC parla amb RDS, amb Secrets Manager a través d'un VPC endpoint d'interfície i amb dos buckets S3 a través d'un VPC endpoint de tipus gateway">
+    <figcaption>Solució del laboratori. La Lambda no té accés a Internet: arriba a Secrets Manager i a S3 pels endpoints.</figcaption>
+  </figure>
+  <div class="scroll"><table>
+    <thead><tr><th>Peça</th><th>Per a què serveix</th></tr></thead>
+    <tbody>
+      <tr><td>Lambda (en subxarxes privades)</td><td>Executa el codi Python. En estar dins la VPC pot arribar a l'RDS, que és privat.</td></tr>
+      <tr><td>Amazon RDS (MySQL)</td><td>Base de dades amb la taula <code>talentpool</code> (5.000 persones de prova de <code>data.csv</code>).</td></tr>
+      <tr><td>AWS Secrets Manager</td><td>Guarda host, port, usuari, contrasenya i nom de la BD. Així no hi ha credencials al codi.</td></tr>
+      <tr><td>VPC endpoint <strong>d'interfície</strong></td><td>Una ENI amb IP privada dins la subxarxa per parlar amb l'API de Secrets Manager sense Internet.</td></tr>
+      <tr><td>VPC endpoint <strong>gateway</strong> (S3)</td><td>Afegeix una ruta a la taula de rutes de la subxarxa cap a S3. És gratuït i només existeix per a S3 i DynamoDB.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2><b>2</b>Què hem de fer</h2>
+  <ol class="steps">
+    <li><strong>Connectar la Lambda a la VPC</strong>: <em>Configuration → VPC</em>, triar la VPC, les dues subxarxes privades i un security group que pugui arribar a l'RDS pel port 3306.</li>
+    <li><strong>Configurar la variable d'entorn</strong> <code>secret_arn</code> (vegeu el punt 3). Sense ella el codi peta en carregar-se.</li>
+    <li><strong>Crear el gateway VPC endpoint per a S3</strong> (vegeu el punt 4).</li>
+    <li><strong>Descomentar el codi</strong> que prova la connexió a RDS i la pujada a S3, i posar-hi el nom del bucket (vegeu el punt 5).</li>
+    <li>Executar l'esdeveniment de prova (<em>Test</em>). La primera vegada crea i omple la taula; la segona fa la consulta i puja <code>results.json</code> a S3.</li>
+  </ol>
+</section>
+
+<section>
+  <h2><b>3</b>Variable d'entorn <code>secret_arn</code></h2>
+  <p>El codi llegeix l'ARN del secret des d'una variable d'entorn:</p>
+<pre>secret_name = os.environ['secret_arn']
+region_name = "us-east-1"</pre>
+  <p>A la consola: <em>Lambda → la funció → Configuration → Environment variables → Edit → Add environment variable</em>.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Key</th><th>Value</th></tr></thead>
+    <tbody><tr><td><code>secret_arn</code></td><td>L'ARN del secret de l'RDS, copiat de Secrets Manager (<code>arn:aws:secretsmanager:us-east-1:&lt;compte&gt;:secret:...</code>)</td></tr></tbody>
+  </table></div>
+  <p>Amb AWS CLI seria:</p>
+<pre>aws lambda update-function-configuration \
+  --function-name &lt;nom-funcio&gt; \
+  --environment "Variables={secret_arn=arn:aws:secretsmanager:us-east-1:&lt;compte&gt;:secret:&lt;nom&gt;}"</pre>
+  <div class="note">El nom de la clau ha de ser exactament <code>secret_arn</code> (minúscules), perquè és el que busca <code>os.environ</code>. Si no hi és, surt un <code>KeyError</code>.</div>
+</section>
+
+<section>
+  <h2><b>4</b>Gateway VPC endpoint per a S3</h2>
+  <p><em>VPC → Endpoints → Create endpoint</em>:</p>
+  <ul>
+    <li><strong>Name</strong>: <code>S3_GW_VPC_endpoint</code></li>
+    <li><strong>Service category</strong>: AWS services → <code>com.amazonaws.us-east-1.s3</code> amb tipus <strong>Gateway</strong></li>
+    <li><strong>VPC</strong>: la VPC del laboratori</li>
+    <li><strong>Route tables</strong>: les de les subxarxes privades on hi ha la Lambda (si no, la Lambda no trobarà la ruta cap a S3)</li>
+    <li><strong>Policy</strong>: Full access (per al laboratori)</li>
+  </ul>
+  <figure>
+    <img src="img/s3-gateway-endpoint.png" alt="Consola de VPC amb l'endpoint S3_GW_VPC_endpoint de tipus Gateway en estat Available">
+    <figcaption>L'endpoint creat: tipus Gateway i estat <em>Available</em>.</figcaption>
+  </figure>
+<pre>aws ec2 create-vpc-endpoint \
+  --vpc-id vpc-xxxxxxxx \
+  --service-name com.amazonaws.us-east-1.s3 \
+  --vpc-endpoint-type Gateway \
+  --route-table-ids rtb-xxxxxxxx</pre>
+  <div class="note"><strong>Gateway vs Interface</strong>: el gateway és una entrada a la taula de rutes (S3 i DynamoDB, sense cost). L'interface és una ENI amb IP privada i security group (la majoria de serveis, com Secrets Manager, i es paga per hora).</div>
+</section>
+
+<section>
+  <h2><b>5</b>El codi</h2>
+  <p>Fitxers a <a href="codi/"><code>codi/</code></a>: <code>lambda_function.py</code> (handler), <code>db.py</code> (classe <code>DB</code> que fa consultes amb <code>pymysql</code>) i <code>data.csv</code> (dades de prova).</p>
+
+  <h3>Flux de <code>lambda_handler</code></h3>
+  <ol>
+    <li><code>get_secret()</code> crida Secrets Manager amb <code>boto3</code> i retorna el JSON amb les credencials.</li>
+    <li>Es connecta a MySQL amb <code>pymysql.connect(...)</code>.</li>
+    <li>Si la taula <code>talentpool</code> no existeix, <code>load_data()</code> la crea i insereix les files de <code>data.csv</code>.</li>
+    <li>Si ja existeix, <code>custom_query()</code> fa la consulta, la desa a <code>/tmp/results.json</code> i la puja a S3.</li>
+  </ol>
+
+  <h3>Obtenir el secret</h3>
+<pre>def get_secret():
+    session = boto3.session.Session()
+    client = session.client(service_name='secretsmanager', region_name=region_name)
+    try:
+        resp = client.get_secret_value(SecretId=secret_name)
+        return resp.get('SecretString')
+    except ClientError as e:
+        print(e)</pre>
+
+  <h3>Bloc a descomentar al handler (prova RDS)</h3>
+<pre>try:
+    conn = pymysql.connect(host=host, user=username, passwd=password,
+                           db=db_name, connect_timeout=5)
+    cursor = conn.cursor()
+except pymysql.MySQLError as e:
+    logger.error("ERROR: Could not connect to MySQL instance.")
+    logger.error(e)
+    sys.exit()
+
+cursor.execute("SHOW TABLES LIKE 'talentpool'")
+result = cursor.fetchone()
+
+if not result:
+    load_data()          # 1a execució: crea i omple la taula
+else:
+    custom_query(host, username, password, db_name, port)   # 2a: consulta + S3</pre>
+
+  <h3>Bloc a descomentar a <code>custom_query</code> (pujada a S3)</h3>
+<pre>s3 = boto3.client('s3')
+try:
+    response = s3.upload_file(
+        filename,
+        Bucket='<span class="add">nom-del-bucket</span>',   # canviar 'Enter_your_bucket_name'
+        Key='results.json'
+    )
+    logger.info('File Uploaded Successfully')
+except ClientError as e:
+    logging.error(e)
+    logger.info('File Not Uploaded')</pre>
+
+  <h3>Repte DIY: buscar els <em>Data Scientist</em></h3>
+  <p>Canviar la consulta i el bucket pel bucket DIY, i tornar a executar el test:</p>
+<pre>custom_sql = """
+    SELECT * FROM talentpool
+    WHERE occupation LIKE <span class="del">'Toxicologist'</span> <span class="add">'Data Scientist'</span>;
+    """
+...
+Bucket='<span class="add">nom-del-bucket-DIY</span>',</pre>
+</section>
+
+<section>
+  <h2><b>6</b>Coses a recordar</h2>
+  <ul>
+    <li>El rol IAM de la Lambda necessita permisos per crear ENIs a la VPC (<code>AWSLambdaVPCAccessExecutionRole</code>), <code>secretsmanager:GetSecretValue</code> i <code>s3:PutObject</code> sobre el bucket.</li>
+    <li>Si la Lambda es queda penjada fins al <em>timeout</em> en cridar Secrets Manager o S3, normalment falta l'endpoint, la ruta o la regla del security group (port 443 per a l'endpoint d'interfície).</li>
+    <li>Només es pot escriure a <code>/tmp</code> dins de Lambda; per això el resultat es desa allà abans de pujar-lo.</li>
+    <li>El codi del laboratori escriu la contrasenya als logs (<code>logger.info(f"password = ...")</code>). Serveix per depurar, però en un entorn real s'ha de treure: qualsevol que llegeixi CloudWatch la veuria.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>
