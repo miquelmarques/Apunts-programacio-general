@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAD RA1 A3: Criptografia aplicada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Mateix estil que la resta d'apunts del repositori */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--red:light-dark(#e4002b,#ff4d5e);--grey:light-dark(#f2f2f2,#1b1b1b);--line:light-dark(#d6d6d6,#333);--mute:light-dark(#5a5a5a,#a5a5a5)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:0}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+header{border-top:10px solid var(--ink);padding:clamp(24px,4vw,56px) max(4vw,16px) 8px}
+header .in,main{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,50px)}
+h1 span{color:var(--red)}
+.sub{margin:12px 0 0;color:var(--mute);max-width:70ch}
+main{padding:0 max(4vw,16px) 48px}
+section{border-top:4px solid var(--ink);margin-top:40px;padding-top:16px}
+h2{font-size:clamp(22px,3vw,30px);margin-bottom:12px}
+h2 b{color:var(--red);margin-right:10px}
+h3{font-size:18px;margin:22px 0 8px}
+p,li{max-width:78ch}
+figure{margin:16px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);display:block}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+pre{background:var(--grey);padding:12px 14px;font-size:13.5px;line-height:1.5;overflow-x:auto;margin:10px 0}
+p code,li code,td code{background:var(--grey);padding:1px 5px;font-size:.9em}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:9px 8px;font-size:15px}
+thead th{border-bottom:3px solid var(--ink)}
+.scroll{overflow-x:auto}
+.note{border-left:6px solid var(--red);padding:8px 14px;background:var(--grey);margin:14px 0}
+ol.steps li{margin-bottom:8px}
+.del{color:var(--mute);text-decoration:line-through}
+.add{color:var(--red);font-weight:600}
+figure img{width:auto;max-width:100%}
+.index{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;list-style:none;margin:18px 0 0}
+.falta{border:2px solid var(--red);padding:10px 16px;margin:18px 0}
+.falta>strong:first-child{color:var(--red);display:block;margin-bottom:4px}
+.falta p,.falta ul{margin:6px 0}
+.ok{font-weight:600}.ko{color:var(--red);font-weight:600}
+a{color:inherit;text-decoration-color:var(--red);text-underline-offset:3px}
+p code,li code,td code{overflow-wrap:anywhere}
+@media print{section{break-inside:auto}pre,figure,.falta{break-inside:avoid}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="in">
+    <h1>Criptografia aplicada<br><span>Hash, GPG, VeraCrypt, BitLocker, LUKS i HTTPS</span></h1>
+    <p class="sub">Activitat 3 de la RA1 de SAD. Cada eina protegeix una cosa diferent: el hash detecta canvis, el xifratge amaga el contingut i el certificat TLS identifica el servidor i protegeix el trànsit.</p>
+    <ul class="index"><li><a href="#resum">1. Quina eina per a què</a></li><li><a href="#hash">2. Integritat: hash</a></li><li><a href="#gpg">3. Confidencialitat: GPG</a></li><li><a href="#veracrypt">4. VeraCrypt: contenidor xifrat</a></li><li><a href="#bitlocker">5. BitLocker sobre un VHD</a></li><li><a href="#luks">6. LUKS a Linux</a></li><li><a href="#apache">7. Apache amb HTTPS</a></li><li><a href="#pendent">8. Llista del que falta per entregar</a></li></ul>
+  </div>
+</header>
+
+<main>
+<section id="resum">
+  <h2><b>1</b>Quina eina per a què</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Eina</th><th>Protegeix</th><th>Tipus</th></tr></thead>
+    <tbody>
+      <tr><td><code>sha256sum</code>, <code>Get-FileHash</code></td><td>Integritat d'un fitxer</td><td>Funció resum: no es pot desfer</td></tr>
+      <tr><td><code>gpg -c</code></td><td>Confidencialitat d'un fitxer</td><td>Xifratge simètric amb contrasenya</td></tr>
+      <tr><td>VeraCrypt</td><td>Un contenidor portable</td><td>Simètric (AES)</td></tr>
+      <tr><td>BitLocker</td><td>Una unitat sencera a Windows</td><td>Simètric (AES)</td></tr>
+      <tr><td>LUKS</td><td>Un disc sencer a Linux</td><td>Simètric (AES-XTS)</td></tr>
+      <tr><td>TLS a Apache</td><td>Dades en trànsit</td><td>Asimètric per al certificat i l'intercanvi de claus, simètric per a les dades</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="hash">
+  <h2><b>2</b>Integritat: hash</h2>
+  <h3>Linux</h3>
+<pre>echo "Contrasenya de root: supersecreta123" &gt; dades_critiques.txt
+sha256sum dades_critiques.txt &gt; hash_original.txt
+echo " " &gt;&gt; dades_critiques.txt              # &gt;&gt; afegeix; &gt; ho esborraria tot
+sha256sum dades_critiques.txt &gt; hash_nou.txt
+diff hash_original.txt hash_nou.txt
+sha256sum -c hash_original.txt               # ho comprova directament</pre>
+  <h3>PowerShell</h3>
+<pre>Get-FileHash .\prova-hash.txt &gt; prova-hash.txt.sha256
+# modificar el fitxer i desar el segon hash en un fitxer DIFERENT
+Get-FileHash .\prova-hash.txt &gt; prova-hash.txt2.sha256</pre>
+  <figure>
+    <img src="img/a3-hash-windows.png" alt="Dos fitxers de hash SHA256 oberts al Bloc de notes amb valors completament diferents" loading="lazy">
+    <figcaption>El mateix fitxer abans i després del canvi.</figcaption>
+  </figure>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <p>El lliurable demana les comandes <strong>exactes</strong> que has executat. Torna a fer els passos i enganxa-les tal com són.</p>
+    <ul>
+      <li><strong>Linux, pas 1.</strong> Les cometes del document són tipogràfiques (“ ”) i quedarien escrites dins del fitxer. Han de ser rectes (<code>"</code>).</li>
+      <li><strong>Linux, pas 2.</strong> El hash s'ha de desar a <code>hash_original.txt</code>, no a <code>dades_critiques.txt.sha256</code>. Canvia el nom també al <code>diff</code>.</li>
+      <li><strong>Linux, pas 3.</strong> Tens <code>&gt;</code>, que substitueix tot el fitxer, i no és una modificació mínima. A més, amb les cometes tipogràfiques el <code>;</code> talla l'ordre i el fitxer queda buit. Ha de ser:
+<pre>echo "; Pepe" &gt;&gt; dades_critiques.txt</pre></li>
+      <li><strong>PowerShell.</strong> Els passos 1 i 3 són buits, i els passos 2 i 4 escriuen al mateix fitxer: el segon hash esborra el primer. A la captura sí que hi ha dos fitxers. Posa-hi el títol «Versió PowerShell» i aquestes ordres:
+<pre>Set-Content .\prova-hash.txt "Dada de prova"
+Get-FileHash .\prova-hash.txt &gt; prova-hash.txt.sha256
+Add-Content .\prova-hash.txt "; Pepe"
+Get-FileHash .\prova-hash.txt &gt; prova-hash.txt2.sha256
+Get-Content .\prova-hash.txt.sha256, .\prova-hash.txt2.sha256</pre>
+        Com que els hash seran nous, repeteix també la captura.</li>
+      <li><strong>Pas 5, «Documenta què ha passat».</strong> No hi ha cap explicació, ni a Linux ni a PowerShell. Pots posar:
+        <p><em>Els dos hash són completament diferents, encara que el canvi al fitxer és petit. És l'efecte allau: qualsevol modificació de l'entrada, per petita que sigui, canvia tot el resultat. Com que el hash nou no coincideix amb l'original, sabem que el fitxer s'ha alterat. El hash detecta el canvi, però no diu què ha canviat ni permet recuperar el contingut.</em></p></li>
+    </ul>
+  </div>
+</section>
+
+<section id="gpg">
+  <h2><b>3</b>Confidencialitat: GPG</h2>
+<pre>gpg -c dades_critiques.txt                             # crea dades_critiques.txt.gpg
+cat dades_critiques.txt.gpg                            # il·legible
+rm dades_critiques.txt                                 # només quan el .gpg ja existeix
+gpg -o dades_critiques.txt -d dades_critiques.txt.gpg  # recuperar
+cat dades_critiques.txt</pre>
+  <div class="note"><code>-c</code> vol dir xifratge simètric: la mateixa contrasenya xifra i desxifra. El <code>rm</code> normal no sobreescriu el disc; si la dada és sensible de veritat, cal <code>shred -u</code> (amb limitacions en SSD).</div>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <ul>
+      <li>A la pàg. 3 les ordres tenen guions llargs (<code>&ndash;c</code>, <code>&ndash;o</code>, <code>&ndash;d</code>) i així GPG dona error. Han de portar el guió normal:
+<pre>gpg -c dades_critiques.txt
+gpg -o dades_critiques.txt -d dades_critiques.txt.gpg</pre></li>
+      <li>Abans del <code>rm</code>, comprova amb <code>ls</code> que existeix <code>dades_critiques.txt.gpg</code>. Si el xifratge ha fallat, esborraries l'única còpia.</li>
+      <li>Opcional: una captura del <code>cat</code> del fitxer xifrat i una del fitxer recuperat. A la Part 1 només es demanen les ordres.</li>
+    </ul>
+    <p>El processador de textos canvia sol els guions, les cometes i les majúscules. Enganxa les ordres des del terminal i desactiva l'autocorrecció.</p>
+  </div>
+</section>
+
+<section id="veracrypt">
+  <h2><b>4</b>VeraCrypt: contenidor xifrat</h2>
+  <ol class="steps">
+    <li><em>Create Volume → Create an encrypted file container</em>, a l'Escriptori amb el nom <code>caixa_forta.hc</code>.</li>
+    <li>Xifratge <strong>AES</strong>, hash <strong>SHA-512</strong>, mida <strong>500 MB</strong>.</li>
+    <li>Contrasenya de 12 caràcters o més, i moure el ratolí per generar entropia.</li>
+    <li>Triar la lletra <code>V:</code>, seleccionar el fitxer i <em>Mount</em>.</li>
+    <li>Crear-hi fitxers, <em>Unmount</em> i comprovar que <code>V:</code> desapareix.</li>
+  </ol>
+  <figure>
+    <img src="img/a3-veracrypt-xifratge.png" alt="Assistent de VeraCrypt amb AES i SHA512-PBKDF2 seleccionats" loading="lazy">
+    <figcaption>AES amb SHA-512.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/a3-veracrypt-muntat.png" alt="VeraCrypt amb caixa_forta.hc muntat a la unitat V" loading="lazy">
+    <figcaption>El contenidor muntat a <code>V:</code>.</figcaption>
+  </figure>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <ul>
+      <li><strong>Contrasenya i entropia (pas 3).</strong> A la pàg. 5 hi ha repetida la captura de <em>Volume Size</em>. Canvia la segona per la pantalla <em>Volume Password</em> (amb la contrasenya oculta) i, si pots, la de <em>Volume Format</em>, on es mou el ratolí. Per tornar-hi, obre l'assistent amb un nom de prova i cancel·la'l després de les captures: no cal refer <code>caixa_forta.hc</code>.</li>
+      <li><strong>Fitxers (pas 5).</strong> Es demana un parell de fitxers i a la pàg. 6 només hi ha <code>prova1</code>. Munta <code>V:</code>, crea'n un altre i repeteix la captura.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="bitlocker">
+  <h2><b>5</b>BitLocker sobre un VHD</h2>
+  <ol class="steps">
+    <li><code>diskmgmt.msc</code> → <em>Action → Create VHD</em>, 2 GB. Inicialitzar (GPT) i crear un volum NTFS a <code>B:</code>.</li>
+    <li>Clic dret a <code>B:</code> → <em>Turn on BitLocker</em> → desbloqueig amb contrasenya.</li>
+    <li>Desar la clau de recuperació en un fitxer <strong>fora</strong> de <code>B:</code>.</li>
+    <li>Xifrar només l'espai utilitzat i triar <em>Compatible mode</em>.</li>
+    <li>Expulsar el VHD, tornar-lo a muntar i comprovar que demana la contrasenya.</li>
+  </ol>
+  <figure>
+    <img src="img/a3-bitlocker-mode.png" alt="Assistent de BitLocker amb Compatible mode seleccionat" loading="lazy">
+    <figcaption>Mode compatible, pensat per a unitats que es mouen entre equips.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/a3-bitlocker-desbloqueig.png" alt="La unitat B amb cadenat i BitLocker demanant la contrasenya" loading="lazy">
+    <figcaption>En remuntar el VHD, <code>B:</code> surt amb cadenat i demana contrasenya.</figcaption>
+  </figure>
+  <div class="note">Al fitxer de recuperació hi ha dues coses: l'<strong>identificador</strong> (per saber quina clau és) i la <strong>clau</strong> de 48 dígits. La que desbloqueja és la segona.</div>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <ul>
+      <li><strong>Clau de recuperació (pas 4).</strong> La captura de la pàg. 10 només ensenya l'identificador. Al mateix fitxer, baixa fins a <em>Recovery Key</em>, on hi ha els 48 dígits, tapa'n la meitat i fes la captura. Si no trobes el fitxer, amb <code>B:</code> desbloquejada i PowerShell com a administrador:
+<pre>manage-bde -protectors -get B:</pre></li>
+      <li>Opcional: l'enunciat demana crear el VHD a Documents i el tens a l'Escriptori. N'hi ha prou amb dir-ho en una frase.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="luks">
+  <h2><b>6</b>LUKS a Linux</h2>
+<pre># 1. Disc virtual de 2 GB (com a root)
+dd if=/dev/zero of=/root/disc_virtual.img bs=1M count=2048
+losetup -fP /root/disc_virtual.img
+losetup -a                                   # quin loop li ha tocat
+
+# 2. Xifrar, obrir i formatar
+cryptsetup luksFormat -c aes-xts-plain64 -s 256 /dev/loop0
+cryptsetup open /dev/loop0 volum_xifratmmb
+mkfs.ext4 /dev/mapper/volum_xifratmmb
+
+# 3. Muntar, fer servir i tancar
+mkdir /volum-mmb
+mount /dev/mapper/volum_xifratmmb /volum-mmb
+umount /volum-mmb
+cryptsetup close volum_xifratmmb</pre>
+  <figure>
+    <img src="img/a3-luks-format.png" alt="cryptsetup luksFormat demanant la confirmació YES i la contrasenya" loading="lazy">
+    <figcaption>El format LUKS esborra tot el que hi havia al disc.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/a3-luks-muntat.png" alt="El volum muntat amb el fitxer hola.txt a dins" loading="lazy">
+    <figcaption>Volum obert i muntat, amb <code>hola.txt</code> a dins.</figcaption>
+  </figure>
+  <div class="note">En mode XTS la clau es parteix en dues meitats: <code>-s 256</code> és AES-128 i <code>-s 512</code> és AES-256. L'enunciat demana 256 bits, i per això s'ha fet servir <code>-s 256</code>.</div>
+  <h3>Obrir-lo amb un fitxer de clau (opcional)</h3>
+<pre>dd if=/dev/urandom of=/etc/luks-keyfile bs=1024 count=4
+chmod 400 /etc/luks-keyfile
+cryptsetup luksAddKey /dev/loop0 /etc/luks-keyfile
+
+# /etc/crypttab
+volum_miquel  /dev/loop0  /etc/luks-keyfile  luks
+
+cryptdisks_start volum_miquel
+mount /dev/mapper/volum_miquel /volum-mmb</pre>
+  <figure>
+    <img src="img/a3-luks-keyfile.png" alt="Creació del keyfile amb dd, chmod 400 i luksAddKey" loading="lazy">
+    <figcaption>Keyfile creat, protegit i afegit com a segona clau.</figcaption>
+  </figure>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <ul>
+      <li><strong>Lectura crua del disc (pas 6).</strong> En aquest espai de la pàg. 13 hi ha la prova del keyfile, que és del pas 5. Amb el volum tancat:
+<pre>umount /volum-mmb
+cryptsetup close volum_miquel
+losetup -a                                   # si has reiniciat: losetup -fP /root/disc_virtual.img
+cryptsetup luksDump /dev/loop0 | grep offset # dades a partir de 16777216 bytes (16 MiB)
+dd if=/dev/loop0 bs=512 count=10 skip=32768 | hexdump -C</pre>
+        El <code>skip=32768</code> salta els 16 MiB de capçalera (32768 × 512 bytes) i llegeix on comencen les dades xifrades. Captura de l'ordre i de la sortida, amb aquest comentari:
+        <p><em>He llegit el disc sense desxifrar-lo i només surten bytes sense sentit: no es veu cap fitxer, ni tan sols que hi ha un sistema ext4. Sense la clau, qui robi el disc no en pot llegir les dades.</em></p>
+        <p>Prova-ho també sense <code>skip</code>: al principi es llegeix <code>LUKS</code> i unes metadades en JSON. És la capçalera, que no va xifrada, i per això no tot és soroll.</p></li>
+      <li><strong>Text de les ordres.</strong> A la pàg. 11, <code>Dd</code> i <code>Losetup &ndash;fP</code> no funcionen: van en minúscula i amb guió normal. A la pàg. 12 la captura de <code>mkfs.ext4</code> surt dues vegades; treu-ne una.</li>
+      <li>Opcional: després de reiniciar, <code>/dev/loop0</code> ja no existeix i el keyfile no pot obrir res sol. Perquè sigui automàtic, posa <code>/root/disc_virtual.img</code> com a origen a <code>/etc/crypttab</code> i afegeix a <code>/etc/fstab</code>:
+<pre>/dev/mapper/volum_miquel  /volum-mmb  ext4  defaults,nofail  0  2</pre></li>
+    </ul>
+  </div>
+</section>
+
+<section id="apache">
+  <h2><b>7</b>Apache amb HTTPS</h2>
+  <h3>Certificat autosignat</h3>
+<pre>sudo apt install apache2
+sudo openssl req -x509 -noenc -days 365 -newkey rsa:2048 \
+  -addext "subjectAltName=DNS:lab.test" \
+  -keyout /etc/ssl/private/apache-web -out /etc/ssl/certs/apache-web
+sudo chmod 600 /etc/ssl/private/apache-web</pre>
+  <p>Al <em>Common Name</em> hi va el nom del servidor (<code>lab.test</code>). Amb <code>-noenc</code> la clau no porta contrasenya i Apache pot arrencar sol; a la pràctica se n'hi va posar una.</p>
+  <h3>VirtualHost</h3>
+<pre>sudo mkdir /var/www/lab-mmb
+echo "&lt;h1&gt;Server MMB&lt;/h1&gt;" | sudo tee /var/www/lab-mmb/index.html
+sudo nano /etc/apache2/sites-available/lab-mmb.conf</pre>
+<pre>&lt;VirtualHost *:80&gt;
+    ServerName lab.test
+    Redirect permanent / https://lab.test/
+&lt;/VirtualHost&gt;
+
+&lt;VirtualHost *:443&gt;
+    ServerName lab.test
+    DocumentRoot /var/www/lab-mmb
+
+    SSLEngine on
+    SSLCertificateFile    /etc/ssl/certs/apache-web
+    SSLCertificateKeyFile /etc/ssl/private/apache-web
+
+    SSLProtocol -all +TLSv1.2 +TLSv1.3
+    SSLCipherSuite HIGH:!aNULL:!MD5
+    SSLHonorCipherOrder on
+&lt;/VirtualHost&gt;</pre>
+<pre>sudo a2enmod ssl
+sudo a2ensite lab-mmb
+sudo apache2ctl configtest
+sudo systemctl restart apache2</pre>
+  <figure>
+    <img src="img/a3-apache-vhost.png" alt="Configuració dels VirtualHost 80 i 443 de lab.test" loading="lazy">
+    <figcaption>La configuració de la pràctica.</figcaption>
+  </figure>
+  <h3>Comprovacions</h3>
+<pre>curl -i  http://lab.test      # redirecció cap a https
+curl -ki https://lab.test     # -k: accepta el certificat autosignat
+openssl s_client -connect lab.test:443 -tls1_2 &lt;/dev/null
+openssl s_client -connect lab.test:443 -tls1_3 &lt;/dev/null</pre>
+  <figure>
+    <img src="img/a3-apache-redireccio.png" alt="curl a http amb resposta 302 cap a https lab.test" loading="lazy">
+    <figcaption>HTTP redirigeix a HTTPS (302 a la pràctica; amb <code>permanent</code> seria 301).</figcaption>
+  </figure>
+  <figure>
+    <img src="img/a3-apache-https.png" alt="curl a https amb resposta 200 i la pàgina Server MMB" loading="lazy">
+    <figcaption>La pàgina servida per HTTPS.</figcaption>
+  </figure>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <ul>
+      <li><strong>La web al navegador.</strong> A la pàg. 18 només hi ha <code>curl</code>. Al fitxer hosts de l'ordinador des d'on navegues (<code>C:\Windows\System32\drivers\etc\hosts</code> o <code>/etc/hosts</code>) afegeix:
+<pre>IP_DEL_SERVIDOR   lab.test</pre>
+        Obre <code>https://lab.test</code>, accepta l'avís i fes una captura amb la barra d'adreces i la pàgina.</li>
+      <li><strong>Detalls del certificat al navegador.</strong> A la pàg. 19 hi ha <code>openssl s_client</code>, però es demana des del navegador. Clica el cadenat o l'avís, obre els detalls del certificat i captura on es vegi <code>CN = lab.test</code> i les dates.</li>
+      <li><strong>Prova de TLS 1.1.</strong> A la pàg. 19 falta <code>:443</code>. Sense port, <code>s_client</code> va al 4433, on no escolta ningú: <code>Connection refused</code> no demostra que es rebutgi TLS 1.1. L'ordre bona:
+<pre>openssl s_client -connect lab.test:443 -tls1_1 -cipher 'DEFAULT:@SECLEVEL=0' &lt;/dev/null</pre>
+        Ha de sortir <code>tlsv1 alert protocol version</code>: és el servidor qui diu que no. Sense el <code>-cipher</code>, el client s'atura abans amb <code>no protocols available</code>. Captura de l'ordre i de l'error.</li>
+      <li><strong>Explicació del hardening.</strong> Hi ha la configuració però cap comentari. Pots posar:
+        <p><em><code>SSLProtocol -all +TLSv1.2 +TLSv1.3</code> desactiva totes les versions i només n'activa dues. TLS 1.0 i 1.1 estan obsoletes i tenen debilitats conegudes. <code>SSLCipherSuite HIGH:!aNULL:!MD5</code> deixa només xifrats forts, sense connexions anònimes ni MD5.</em></p></li>
+      <li><strong>Text de les ordres.</strong> A les pàg. 16 i 17 hi ha guions llargs, majúscules (<code>Sudo</code>, <code>Mkdir</code>, <code>Echo</code>) i <code>365-newkey</code> sense espai. A més, l'<code>echo</code> escriu sobre un directori, i falta activar el lloc:
+<pre>openssl req -x509 -days 365 -newkey rsa:2048 \
+  -keyout /etc/ssl/private/apache-web -out /etc/ssl/certs/apache-web
+mkdir /var/www/lab-mmb
+echo "&lt;h1&gt;Server MMB&lt;/h1&gt;" &gt; /var/www/lab-mmb/index.html
+a2ensite lab-mmb
+systemctl reload apache2</pre></li>
+      <li>Opcional: el certificat autosignat és vàlid per a l'enunciat. Digues només que amb <code>-x509</code> no es genera cap CSR a part. Si vols fer-ho amb CSR i una CA pròpia:
+<pre>openssl req -x509 -newkey rsa:2048 -noenc -days 3650 -subj "/CN=CA de prova" \
+  -keyout ca.key -out ca.crt
+openssl req -newkey rsa:2048 -noenc -subj "/CN=lab.test" \
+  -addext "subjectAltName=DNS:lab.test" -keyout s.key -out s.csr
+openssl x509 -req -in s.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -days 365 -copy_extensions copy -out s.crt</pre></li>
+    </ul>
+  </div>
+</section>
+
+<section id="pendent">
+  <h2><b>8</b>Llista del que falta per entregar</h2>
+  <ol class="steps">
+    <li>LUKS: lectura crua del disc amb <code>dd</code>, captura i comentari.</li>
+    <li>Apache: dues captures del navegador, la pàgina per <code>https://</code> i els detalls del certificat.</li>
+    <li>Apache: repetir la prova de TLS 1.1 amb <code>:443</code>.</li>
+    <li>Hash: escriure què ha passat en comparar, a Linux i a PowerShell.</li>
+    <li>BitLocker: captura de la clau de recuperació amb la meitat tapada.</li>
+    <li>Corregir les ordres escrites: <code>&gt;&gt;</code>, <code>hash_original.txt</code>, guions, cometes, majúscules, <code>index.html</code>, <code>a2ensite</code> i el segon fitxer de hash a PowerShell.</li>
+    <li>VeraCrypt: canviar la captura repetida per la de la contrasenya i afegir un segon fitxer a <code>V:</code>.</li>
+    <li>Apache: afegir l'explicació de <code>SSLProtocol</code>.</li>
+    <li>Moure la prova del keyfile (pàg. 13) al pas 5 i treure la captura repetida de <code>mkfs.ext4</code> (pàg. 12).</li>
+    <li>Dades sensibles: si la contrasenya d'exemple de la pàg. 1 és real o la fas servir, canvia-la i posa'n una d'inventada. A la pàg. 19, tapa la <em>Master-Key</em> i el <em>Resumption PSK</em>.</li>
+    <li>Opcional: omplir «Recursos i referències» (pàg. 19) amb les fonts que has consultat.</li>
+  </ol>
+</section>
+</main>
+</body>
+</html>

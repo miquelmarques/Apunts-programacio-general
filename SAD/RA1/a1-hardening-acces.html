@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAD RA1 A1: Hardening d'accés (Windows Server i Linux)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Mateix estil que la resta d'apunts del repositori */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--red:light-dark(#e4002b,#ff4d5e);--grey:light-dark(#f2f2f2,#1b1b1b);--line:light-dark(#d6d6d6,#333);--mute:light-dark(#5a5a5a,#a5a5a5)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:0}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+header{border-top:10px solid var(--ink);padding:clamp(24px,4vw,56px) max(4vw,16px) 8px}
+header .in,main{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,50px)}
+h1 span{color:var(--red)}
+.sub{margin:12px 0 0;color:var(--mute);max-width:70ch}
+main{padding:0 max(4vw,16px) 48px}
+section{border-top:4px solid var(--ink);margin-top:40px;padding-top:16px}
+h2{font-size:clamp(22px,3vw,30px);margin-bottom:12px}
+h2 b{color:var(--red);margin-right:10px}
+h3{font-size:18px;margin:22px 0 8px}
+p,li{max-width:78ch}
+figure{margin:16px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);display:block}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+pre{background:var(--grey);padding:12px 14px;font-size:13.5px;line-height:1.5;overflow-x:auto;margin:10px 0}
+p code,li code,td code{background:var(--grey);padding:1px 5px;font-size:.9em}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:9px 8px;font-size:15px}
+thead th{border-bottom:3px solid var(--ink)}
+.scroll{overflow-x:auto}
+.note{border-left:6px solid var(--red);padding:8px 14px;background:var(--grey);margin:14px 0}
+ol.steps li{margin-bottom:8px}
+.del{color:var(--mute);text-decoration:line-through}
+.add{color:var(--red);font-weight:600}
+figure img{width:auto;max-width:100%}
+.index{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;list-style:none;margin:18px 0 0}
+.falta{border:2px solid var(--red);padding:10px 16px;margin:18px 0}
+.falta>strong:first-child{color:var(--red);display:block;margin-bottom:4px}
+.falta p,.falta ul{margin:6px 0}
+.ok{font-weight:600}.ko{color:var(--red);font-weight:600}
+a{color:inherit;text-decoration-color:var(--red);text-underline-offset:3px}
+p code,li code,td code{overflow-wrap:anywhere}
+@media print{section{break-inside:auto}pre,figure,.falta{break-inside:avoid}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="in">
+    <h1>Hardening d'accés<br><span>Contrasenyes, bloqueig i auditoria a Windows i Linux</span></h1>
+    <p class="sub">Activitat 1 de la RA1 de SAD. Endurir l'accés vol dir posar regles a les contrasenyes, bloquejar el compte després de massa errors i deixar registre de cada intent.</p>
+    <ul class="index"><li><a href="#resum">1. Els valors, d'un cop d'ull</a></li><li><a href="#win-contrasenyes">2. Windows: directiva de contrasenyes</a></li><li><a href="#win-bloqueig">3. Windows: bloqueig de comptes</a></li><li><a href="#win-auditoria">4. Windows: auditoria</a></li><li><a href="#linux-contrasenyes">5. Linux: política de contrasenyes</a></li><li><a href="#linux-bloqueig">6. Linux: bloqueig amb <code>pam_faillock</code></a></li><li><a href="#linux-auditoria">7. Linux: registres</a></li><li><a href="#pendent">8. Llista del que falta per entregar</a></li></ul>
+  </div>
+</header>
+
+<main>
+<section id="resum">
+  <h2><b>1</b>Els valors, d'un cop d'ull</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Què es demana</th><th>Valor</th><th>Windows (<code>secpol.msc</code>)</th><th>Linux</th></tr></thead>
+    <tbody>
+      <tr><td>Historial</td><td>3</td><td>Enforce password history</td><td><code>pam_pwhistory.so remember=3</code></td></tr>
+      <tr><td>Edat màxima</td><td>90 dies</td><td>Maximum password age</td><td><code>PASS_MAX_DAYS 90</code></td></tr>
+      <tr><td>Edat mínima</td><td>2 dies</td><td>Minimum password age</td><td><code>PASS_MIN_DAYS 2</code></td></tr>
+      <tr><td>Longitud mínima</td><td>10</td><td>Minimum password length</td><td><code>minlen = 10</code></td></tr>
+      <tr><td>Complexitat</td><td>Activada</td><td>Password must meet complexity requirements</td><td><code>minclass = 4</code></td></tr>
+      <tr><td>Intents abans de bloquejar</td><td>3</td><td>Account lockout threshold</td><td><code>deny = 3</code></td></tr>
+      <tr><td>Durada del bloqueig</td><td>30 min</td><td>Account lockout duration</td><td><code>unlock_time = 1800</code></td></tr>
+      <tr><td>Reinici del comptador</td><td>15 min</td><td>Reset account lockout counter after</td><td><code>fail_interval = 900</code></td></tr>
+    </tbody>
+  </table></div>
+  <div class="note">L'edat mínima protegeix l'historial: sense ella, l'usuari podria canviar la contrasenya quatre vegades seguides i tornar a la de sempre.</div>
+</section>
+
+<section id="win-contrasenyes">
+  <h2><b>2</b>Windows: directiva de contrasenyes</h2>
+  <p><code>secpol.msc</code> → <em>Account Policies → Password Policy</em>. Es posen els cinc valors de la taula.</p>
+  <figure>
+    <img src="img/a1-win-contrasenyes.png" alt="Password Policy amb historial 3, màxim 90 dies, mínim 2 dies, longitud 10 i complexitat activada" loading="lazy">
+    <figcaption>Directiva de contrasenyes aplicada.</figcaption>
+  </figure>
+  <p>Per provar-ho, es crea un usuari amb una contrasenya feble a <em>Local Users and Groups</em>. Windows no el deixa crear:</p>
+  <figure>
+    <img src="img/a1-win-feble.png" alt="Error de Windows en crear l'usuari pepe perquè la contrasenya no compleix la directiva" loading="lazy">
+    <figcaption>La contrasenya no compleix longitud, complexitat o historial.</figcaption>
+  </figure>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <p>Les captures estan bé. A la pàg. 3, però, el text es talla a «En aquest apartat creem les». Pots posar-hi això:</p>
+    <p><em>En aquest apartat configurem les directives de contrasenyes a <code>secpol.msc</code>: historial de 3, caducitat de 90 dies, edat mínima de 2 dies, longitud mínima de 10 i complexitat activada. Així les contrasenyes són més difícils d'endevinar i l'usuari no pot reutilitzar les últimes.</em></p>
+  </div>
+</section>
+
+<section id="win-bloqueig">
+  <h2><b>3</b>Windows: bloqueig de comptes</h2>
+  <p><em>Account Policies → Account Lockout Policy</em>. Frena els atacs de força bruta: després de tres errors, ni la contrasenya bona serveix fins que passen els 30 minuts o un administrador desbloqueja el compte.</p>
+  <figure>
+    <img src="img/a1-win-bloqueig.png" alt="Account Lockout Policy amb 30 minuts de durada, 3 intents i comptador a 10 minuts" loading="lazy">
+    <figcaption>Directiva de bloqueig. Compte: el comptador de la captura és de 10 minuts.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/a1-win-bloquejat.png" alt="Pantalla d'inici de sessió amb el missatge The referenced account is currently locked out" loading="lazy">
+    <figcaption>Missatge de compte bloquejat a l'inici de sessió.</figcaption>
+  </figure>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <ul>
+      <li>A la captura de la pàg. 4 el comptador és de <strong>10 minuts</strong> i se'n demanen <strong>15</strong>. Es canvia a <em>Account Lockout Policy → Reset account lockout counter after</em>: 15 minutes. Repeteix la captura amb els tres valors a la vista (30, 3 i 15).</li>
+    </ul>
+  </div>
+</section>
+
+<section id="win-auditoria">
+  <h2><b>4</b>Windows: auditoria</h2>
+  <p><em>Local Policies → Audit Policy → Audit logon events</em>, marcant <strong>Success</strong> i <strong>Failure</strong>. Els registres surten al Visor d'esdeveniments (<code>eventvwr.msc</code>), a <em>Windows Logs → Security</em>.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Event ID</th><th>Significat</th></tr></thead>
+    <tbody>
+      <tr><td>4624</td><td>Inici de sessió correcte</td></tr>
+      <tr><td>4625</td><td>Inici de sessió fallit</td></tr>
+      <tr><td>4740</td><td>Compte bloquejat</td></tr>
+      <tr><td>4767</td><td>Compte desbloquejat</td></tr>
+    </tbody>
+  </table></div>
+  <figure>
+    <img src="img/a1-win-4625.png" alt="Visor d'esdeveniments amb diversos 4625 ressaltats i un 4740 entremig" loading="lazy">
+    <figcaption>Els 4625 de categoria Logon (16:22:20 a 16:22:24) són els errors previs; el 4740 marca el bloqueig, i els de categoria Account Lockout són intents amb el compte ja bloquejat.</figcaption>
+  </figure>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <ul>
+      <li>No hi ha cap captura de la directiva. Els 4624 i 4625 de la pàg. 6 mostren que s'audita, però no que ho hagis configurat tu. Obre <code>secpol.msc</code> → <em>Local Policies → Audit Policy → Audit logon events</em>, marca <em>Success</em> i <em>Failure</em>, i fes una captura on es llegeixi <em>Success, Failure</em>. Va amb les altres de <code>secpol.msc</code> (lliurable 1).</li>
+      <li>Opcional: obre un dels 4625 de les 16:22, on es vegi el compte atacat, i afegeix: <em>el 4625 és l'error d'inici de sessió i el 4740 és el moment en què el compte queda bloquejat.</em></li>
+    </ul>
+  </div>
+</section>
+
+<section id="linux-contrasenyes">
+  <h2><b>5</b>Linux: política de contrasenyes</h2>
+  <h3>Caducitat</h3>
+  <p>A <code>/etc/login.defs</code>. Només s'aplica als usuaris que es creïn <strong>després</strong>; als existents, amb <code>chage</code>.</p>
+<pre>PASS_MAX_DAYS   90
+PASS_MIN_DAYS   2
+PASS_WARN_AGE   7</pre>
+<pre>sudo chage -M 90 -m 2 -W 7 pepe   # usuari que ja existia
+sudo chage -l pepe                # comprovar</pre>
+  <figure>
+    <img src="img/a1-linux-login-defs.png" alt="Fitxer login.defs amb PASS_MAX_DAYS 90, PASS_MIN_DAYS 2 i PASS_WARN_AGE 7" loading="lazy">
+    <figcaption>Caducitat configurada a <code>/etc/login.defs</code>.</figcaption>
+  </figure>
+  <h3>Longitud i complexitat</h3>
+  <p>El mòdul és <code>pam_pwquality</code> i es configura a <code>/etc/security/pwquality.conf</code>:</p>
+<pre>sudo apt install libpam-pwquality</pre>
+<pre>minlen = 10</pre>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <ul>
+      <li><strong>Complexitat.</strong> A la captura de la pàg. 9 només es veu activa <code>minlen</code>; no hi surt l'exigència de 4 classes de caràcters. A <code>/etc/security/pwquality.conf</code>:
+<pre>minlen = 10
+minclass = 4
+enforce_for_root</pre>
+        Captura on es vegin les tres línies.</li>
+      <li><strong>Historial.</strong> Tens <code>remember=3</code> a la línia de <code>pam_unix.so</code>, i l'enunciat demana <code>pam_pwhistory.so</code>. Treu-lo d'allà i deixa <code>/etc/pam.d/common-password</code> així, en aquest ordre:
+<pre>password  requisite                    pam_pwquality.so retry=3
+password  required                     pam_pwhistory.so remember=3 use_authtok enforce_for_root
+password  [success=1 default=ignore]   pam_unix.so obscure use_authtok try_first_pass yescrypt
+password  requisite                    pam_deny.so
+password  required                     pam_permit.so</pre>
+        Captura del fitxer. Abans de desar, obre una segona sessió de root per si hi ha cap error.</li>
+      <li><strong>Contrasenya feble rebutjada.</strong> La captura de la pàg. 9 ensenya <code>BAD PASSWORD</code> i tot seguit <code>Retype new password</code>. Com que ho fa root, és només un avís i pot continuar. Amb <code>enforce_for_root</code> ja es rebutja de veritat:
+<pre>sudo passwd pepe      # escriu una contrasenya feble cada vegada que la demani</pre>
+        La captura ha d'arribar fins al final, quan diu que la contrasenya no s'ha canviat i torna el prompt. Fes-ho amb <code>sudo</code>: si ho prova el mateix pepe, l'edat mínima de 2 dies el pot aturar abans, i l'error seria un altre.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="linux-bloqueig">
+  <h2><b>6</b>Linux: bloqueig amb <code>pam_faillock</code></h2>
+  <p>Els valors van a <code>/etc/security/faillock.conf</code>:</p>
+<pre>deny = 3
+fail_interval = 900
+unlock_time = 1800</pre>
+  <figure>
+    <img src="img/a1-linux-faillock-conf.png" alt="Fitxer faillock.conf amb deny 3, fail_interval 900 i unlock_time 600" loading="lazy">
+    <figcaption>El fitxer de la pràctica. Compte: <code>unlock_time</code> hi surt a 600, no a 1800.</figcaption>
+  </figure>
+  <p>I el mòdul es crida tres vegades des de <code>/etc/pam.d/common-auth</code>. L'ordre importa:</p>
+<pre>auth  required                    pam_faillock.so preauth
+auth  [success=1 default=ignore]  pam_unix.so nullok
+auth  [default=die]               pam_faillock.so authfail
+auth  sufficient                  pam_faillock.so authsucc
+auth  requisite                   pam_deny.so
+auth  required                    pam_permit.so</pre>
+  <div class="scroll"><table>
+    <thead><tr><th>Línia</th><th>Què fa</th></tr></thead>
+    <tbody>
+      <tr><td><code>preauth</code></td><td>Mira si el compte ja està bloquejat abans de comprovar la contrasenya.</td></tr>
+      <tr><td><code>pam_unix … success=1</code></td><td>Si la contrasenya és bona, salta una línia (l'<code>authfail</code>).</td></tr>
+      <tr><td><code>authfail</code></td><td>Apunta l'error i atura l'autenticació.</td></tr>
+      <tr><td><code>authsucc</code></td><td>Esborra els errors acumulats quan s'entra bé.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note">Deixa sempre una segona sessió de root oberta mentre toques <code>/etc/pam.d/</code>. Un error aquí pot deixar tothom fora, tu inclòs.</div>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <ul>
+      <li><strong>Durada.</strong> La captura de la pàg. 10 té <code>unlock_time = 600</code> (10 minuts) i se'n demanen 30. A <code>/etc/security/faillock.conf</code> posa <code>unlock_time = 1800</code> i repeteix la captura amb els tres valors.</li>
+      <li><strong>Errada a <code>common-auth</code>.</strong> La quarta línia diu <code>uthsucc</code>, sense la «a». Amb l'errada, entrar bé no esborra els errors acumulats i un usuari legítim pot acabar bloquejat. La línia correcta, i captura nova:
+<pre>auth  sufficient                  pam_faillock.so authsucc</pre></li>
+      <li><strong>Accés denegat (lliurable 3).</strong> En aquest espai hi ha els fitxers de configuració, però no la pantalla on es denega l'accés. Es fa així:
+<pre>sudo faillock --user pedro --reset   # començar de zero
+# a tty1: tres intents amb la contrasenya dolenta
+# quart intent amb la contrasenya BONA: tampoc no ha d'entrar
+sudo faillock --user pedro --reset   # en acabar, després de la captura</pre>
+        Captura de la consola amb el quart intent denegat. Amb la contrasenya bona queda clar que el motiu és el bloqueig.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="linux-auditoria">
+  <h2><b>7</b>Linux: registres</h2>
+<pre>journalctl -f                        # en temps real
+journalctl -g pedro | tail           # línies que parlen de l'usuari
+sudo faillock --user pedro           # errors acumulats
+sudo faillock --user pedro --reset   # desbloquejar</pre>
+  <figure>
+    <img src="img/a1-linux-journalctl.png" alt="Sortida de journalctl amb authentication failure i el missatge account temporarily locked per a pedro" loading="lazy">
+    <figcaption>Tres errors i, al tercer, <code>account temporarily locked</code>.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/a1-linux-faillock.png" alt="Sortida de faillock amb tres errors vàlids de l'usuari pedro a tty1" loading="lazy">
+    <figcaption>Els tres errors que compten per al bloqueig (<code>V</code> = vàlid).</figcaption>
+  </figure>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <ul>
+      <li><strong>Inicis de sessió correctes.</strong> L'enunciat demana auditar èxits i errors, i la captura de la pàg. 11 només té errors de pedro. Entra bé una vegada amb pedro (desbloquejat) i captura la sortida:
+<pre>sudo journalctl -g 'session opened for user pedro' | tail -5</pre></li>
+      <li><strong>Captures intercanviades.</strong> A les pàg. 10 i 11, la de <code>faillock --user pedro</code> ha d'anar sota «estat del compte bloquejat» i la de <code>journalctl</code> sota «consulta dels registres».</li>
+      <li>Opcional: una captura de <code>sudo journalctl -f</code> mentre algú falla la contrasenya, per ensenyar el seguiment en temps real.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="pendent">
+  <h2><b>8</b>Llista del que falta per entregar</h2>
+  <ol class="steps">
+    <li>Corregir els dos temps: comptador de Windows a <strong>15 minuts</strong> i <code>unlock_time = 1800</code> a Linux, amb captures noves.</li>
+    <li>Linux: <code>minclass = 4</code> i <code>pam_pwhistory.so</code> en lloc de <code>remember</code> a <code>pam_unix.so</code>, amb captures.</li>
+    <li>Linux: canviar <code>uthsucc</code> per <code>authsucc</code> i repetir la captura de <code>common-auth</code>.</li>
+    <li>Captura de la contrasenya feble rebutjada de veritat a Linux (després del pas 2).</li>
+    <li>Captura de l'accés denegat a la consola de Linux (després dels passos 1 i 3).</li>
+    <li>Captura de la directiva d'auditoria a <code>secpol.msc</code>.</li>
+    <li>Captura d'un inici de sessió correcte a <code>journalctl</code>.</li>
+    <li>Ordenar les captures: els fitxers del bloqueig (pàg. 10) van al lliurable 1, no al 3, i les dues de la pàg. 11 estan intercanviades.</li>
+    <li>Acabar la frase de la pàg. 3.</li>
+  </ol>
+</section>
+</main>
+</body>
+</html>

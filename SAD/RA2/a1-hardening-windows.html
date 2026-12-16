@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAD RA2 A1: Hardening de Windows Server</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Mateix estil que la resta d'apunts del repositori */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--red:light-dark(#e4002b,#ff4d5e);--grey:light-dark(#f2f2f2,#1b1b1b);--line:light-dark(#d6d6d6,#333);--mute:light-dark(#5a5a5a,#a5a5a5)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:0}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+header{border-top:10px solid var(--ink);padding:clamp(24px,4vw,56px) max(4vw,16px) 8px}
+header .in,main{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,50px)}
+h1 span{color:var(--red)}
+.sub{margin:12px 0 0;color:var(--mute);max-width:70ch}
+main{padding:0 max(4vw,16px) 48px}
+section{border-top:4px solid var(--ink);margin-top:40px;padding-top:16px}
+h2{font-size:clamp(22px,3vw,30px);margin-bottom:12px}
+h2 b{color:var(--red);margin-right:10px}
+h3{font-size:18px;margin:22px 0 8px}
+p,li{max-width:78ch}
+figure{margin:16px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);display:block}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+pre{background:var(--grey);padding:12px 14px;font-size:13.5px;line-height:1.5;overflow-x:auto;margin:10px 0}
+p code,li code,td code{background:var(--grey);padding:1px 5px;font-size:.9em}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:9px 8px;font-size:15px}
+thead th{border-bottom:3px solid var(--ink)}
+.scroll{overflow-x:auto}
+.note{border-left:6px solid var(--red);padding:8px 14px;background:var(--grey);margin:14px 0}
+ol.steps li{margin-bottom:8px}
+.del{color:var(--mute);text-decoration:line-through}
+.add{color:var(--red);font-weight:600}
+figure img{width:auto;max-width:100%}
+.index{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;list-style:none;margin:18px 0 0}
+.falta{border:2px solid var(--red);padding:10px 16px;margin:18px 0}
+.falta>strong:first-child{color:var(--red);display:block;margin-bottom:4px}
+.falta p,.falta ul{margin:6px 0}
+.ok{font-weight:600}.ko{color:var(--red);font-weight:600}
+a{color:inherit;text-decoration-color:var(--red);text-underline-offset:3px}
+p code,li code,td code{overflow-wrap:anywhere}
+@media print{section{break-inside:auto}pre,figure,.falta{break-inside:avoid}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="in">
+    <h1>Hardening de Windows Server<br><span>25 regles del CIS Benchmark i control de serveis</span></h1>
+    <p class="sub">Activitat 1 de la RA2 de SAD, sobre Windows Server 2025. Una contrasenya bona no serveix de gaire si el servidor deixa entrar per la xarxa a qualsevol, té serveis que no calen o no registra res.</p>
+    <ul class="index"><li><a href="#drets">1. Drets d'usuari</a></li><li><a href="#opcions">2. Opcions de seguretat</a></li><li><a href="#auditoria">3. Auditoria avançada</a></li><li><a href="#plantilles">4. Plantilles, SMBv1 i tallafocs</a></li><li><a href="#serveis">5. Serveis</a></li><li><a href="#pendent">6. Llista del que falta per entregar</a></li></ul>
+  </div>
+</header>
+
+<main>
+<section id="drets">
+  <h2><b>1</b>Drets d'usuari</h2>
+  <p><em>Computer Configuration → Windows Settings → Security Settings → Local Policies → User Rights Assignment</em></p>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th>Directiva</th><th>Valor</th><th>Per què</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Access this computer from the network</td><td>Administrators, Authenticated Users</td><td>Treu l'accés anònim per xarxa</td></tr>
+      <tr><td>2</td><td>Allow log on locally</td><td>Administrators</td><td>Cap usuari estàndard entra a la consola</td></tr>
+      <tr><td>3</td><td>Allow log on through Remote Desktop Services</td><td>Administrators, <code>Admins_Remots</code></td><td>RDP només per a qui toca</td></tr>
+      <tr><td>4</td><td>Deny access to this computer from the network</td><td>Guests, Local account</td><td>Frena el moviment lateral</td></tr>
+      <tr><td>5</td><td>Deny log on as a batch job / service</td><td>Guests</td><td>Cap tasca ni servei com a convidat</td></tr>
+      <tr><td>6</td><td>Debug programs</td><td>Administrators</td><td>Dificulta eines com Mimikatz</td></tr>
+    </tbody>
+  </table></div>
+  <figure>
+    <img src="img/a1-drets-usuari.png" alt="User Rights Assignment amb les sis directives emmarcades" loading="lazy">
+    <figcaption>Les directives aplicades a la pràctica.</figcaption>
+  </figure>
+  <div class="note">Les regles de denegació guanyen sempre a les de permís. Amb <em>Local account</em> a la regla 4, en un servidor fora de domini perds l'administració per xarxa amb comptes locals: fes abans una instantània i tingues accés a la consola.</div>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <ul>
+      <li><strong>Regla 3.</strong> El teu grup es diu <code>Adminstrator Remote Desktop</code> i se'n demana un amb el nom <code>Admins_Remots</code> i el teu usuari a dins. A PowerShell com a administrador:
+<pre>Rename-LocalGroup -Name "Adminstrator Remote Desktop" -NewName "Admins_Remots"
+Add-LocalGroupMember -Group "Admins_Remots" -Member "EL_TEU_USUARI"
+Get-LocalGroupMember -Group "Admins_Remots"</pre>
+        La directiva conserva el grup, perquè Windows el guarda per identificador i no pel nom. Captura dels membres i de la directiva amb el nom nou.</li>
+      <li><strong>Regla 4.</strong> Es demana <em>Local account</em> i tens <em>Local account and member of Administrators group</em>: els comptes locals que no són administradors no queden denegats. Tens dues sortides:
+        <ul>
+          <li>Canviar-ho a <em>Deny access to this computer from the network → Add User or Group → Local account</em>, i repetir la captura. Abans, instantània i accés a la consola: pots perdre l'administració per xarxa, i també l'RDP, amb comptes locals.</li>
+          <li>Deixar-ho i justificar-ho: <em>He fet servir «Local account and member of Administrators group», que és el valor del CIS per a servidors membre. Bloqueja per xarxa els administradors locals, que són els més útils per al moviment lateral. El servidor no és en un domini i denegar tots els comptes locals em deixaria sense administració remota. Els comptes locals sense privilegis no queden bloquejats.</em></li>
+        </ul></li>
+      <li>Opcional: a les regles 4 i 5 tens l'usuari <code>Guest</code>. Afegeix-hi el grup <code>Guests</code>, que és el que diu «Convidats».</li>
+    </ul>
+  </div>
+</section>
+
+<section id="opcions">
+  <h2><b>2</b>Opcions de seguretat</h2>
+  <p><em>Local Policies → Security Options</em></p>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th>Directiva</th><th>Valor</th><th>Per què</th></tr></thead>
+    <tbody>
+      <tr><td>7</td><td>Guest account status</td><td>Disabled</td><td>Compte conegut i sense control</td></tr>
+      <tr><td>8</td><td>Rename administrator account</td><td><code>Admin_Sec</code></td><td>L'atacant ha d'endevinar també el nom</td></tr>
+      <tr><td>9</td><td>Don't display last signed-in</td><td>Enabled</td><td>No regala noms d'usuari</td></tr>
+      <tr><td>10</td><td>Message text / title for users attempting to log on</td><td>Avís legal, text <strong>i</strong> títol</td><td>Deixa clar que l'accés és restringit</td></tr>
+      <tr><td>11</td><td>Network client: digitally sign (always)</td><td>Enabled</td><td rowspan="2">Signa l'SMB i evita atacs de relay i manipulació</td></tr>
+      <tr><td>12</td><td>Network server: digitally sign (always)</td><td>Enabled</td></tr>
+      <tr><td>13</td><td>Do not allow anonymous enumeration of SAM accounts and shares</td><td>Enabled</td><td>Ningú llista usuaris ni recursos sense autenticar-se</td></tr>
+      <tr><td>14</td><td>LAN Manager authentication level</td><td>Send NTLMv2 response only. Refuse LM &amp; NTLM</td><td>LM i NTLM es trenquen fàcilment</td></tr>
+      <tr><td>15</td><td>UAC: elevation prompt for administrators</td><td>Prompt for credentials on the secure desktop</td><td>Un programa no pot acceptar per tu</td></tr>
+    </tbody>
+  </table></div>
+  <figure>
+    <img src="img/a1-opcions-1.png" alt="Security Options amb el convidat deshabilitat, l'administrador reanomenat i el missatge d'inici" loading="lazy">
+    <figcaption>Comptes i inici de sessió interactiu.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/a1-opcions-2.png" alt="LAN Manager authentication level i UAC configurats" loading="lazy">
+    <figcaption>NTLMv2 i UAC.</figcaption>
+  </figure>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <ul>
+      <li><strong>Regla 10.</strong> A la pàg. 3 hi ha el text de l'avís, però <em>Message title</em> és buit. Obre <em>Interactive logon: Message title for users attempting to log on</em>, escriu-hi <code>Accés restringit</code> i repeteix la captura amb el text i el títol.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="auditoria">
+  <h2><b>3</b>Auditoria avançada</h2>
+  <p><em>Security Settings → Advanced Audit Policy Configuration → System Audit Policies</em></p>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th>Subcategoria</th><th>Registra</th></tr></thead>
+    <tbody>
+      <tr><td>16</td><td>Account Logon → Credential Validation</td><td>Èxit i error</td></tr>
+      <tr><td>17</td><td>Account Management → User Account Management</td><td>Èxit i error</td></tr>
+      <tr><td>18</td><td>Logon/Logoff → Logon</td><td>Èxit i error</td></tr>
+      <tr><td>19</td><td>Detailed Tracking → Process Creation</td><td>Èxit</td></tr>
+      <tr><td>20</td><td>Policy Change → Audit Policy Change</td><td>Èxit</td></tr>
+    </tbody>
+  </table></div>
+  <p>Per veure el resultat de tot el bloc d'un cop:</p>
+<pre>auditpol /get /category:*</pre>
+  <figure>
+    <img src="img/a1-auditoria-logon.png" alt="Subcategoria Audit Logon amb Success and Failure" loading="lazy">
+    <figcaption>Audit Logon amb èxit i error.</figcaption>
+  </figure>
+  <h3>Esdeveniment 4625: inici de sessió fallit</h3>
+  <p>Diu qui ho ha intentat, des de quin equip i IP, amb quin tipus d'inici de sessió i per quin motiu ha fallat.</p>
+  <figure>
+    <img src="img/a1-esdeveniment-4625.png" alt="Esdeveniments 4625 i 4776 oberts de costat" loading="lazy">
+    <figcaption>Esquerra: 4625, <code>Unknown user name or bad password</code>. Dreta: 4776 (validació de credencials, regla 16) amb el codi <code>0xC0000234</code>, que vol dir compte bloquejat.</figcaption>
+  </figure>
+  <h3>Esdeveniment 4688: procés creat</h3>
+  <p>Necessita dues regles alhora: la 19 registra el procés i la 24 hi afegeix la línia d'ordres. Així es veuen l'usuari, el procés pare i els paràmetres exactes, cosa que permet detectar, per exemple, un PowerShell ofuscat.</p>
+  <figure>
+    <img src="img/a1-esdeveniment-4688.png" alt="Esdeveniment 4688 amb mmc.exe i la línia d'ordres completa" loading="lazy">
+    <figcaption><code>Admin_Sec</code> obre el Visor d'esdeveniments: es veu la línia d'ordres sencera.</figcaption>
+  </figure>
+</section>
+
+<section id="plantilles">
+  <h2><b>4</b>Plantilles, SMBv1 i tallafocs</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th>Directiva</th><th>Valor</th><th>On és</th></tr></thead>
+    <tbody>
+      <tr><td>21</td><td>Turn off Autoplay</td><td>Enabled, All drives</td><td>Windows Components → AutoPlay Policies</td></tr>
+      <tr><td>22</td><td>Always install with elevated privileges</td><td>Disabled</td><td>Windows Components → Windows Installer</td></tr>
+      <tr><td>23</td><td>SMBv1 client i servidor</td><td>Disabled</td><td>PowerShell</td></tr>
+      <tr><td>24</td><td>Include command line in process creation events</td><td>Enabled</td><td>System → Audit Process Creation</td></tr>
+      <tr><td>25</td><td>Windows Firewall, tres perfils</td><td>On, entrant bloquejat</td><td><code>wf.msc</code> o PowerShell</td></tr>
+    </tbody>
+  </table></div>
+  <figure>
+    <img src="img/a1-autoplay.png" alt="Turn off Autoplay en Enabled" loading="lazy">
+    <figcaption>Autoplay desactivat.</figcaption>
+  </figure>
+  <div class="falta"><strong>Recomanable, no exigit: regles 23 i 25</strong>
+    <p>Amb una captura per tasca ja compleixes. Però aquestes dues regles no tenen cap rastre a l'entrega (pàg. 6). Comprova que estan aplicades i, si pots, afegeix-hi la captura.</p>
+    <ul>
+      <li><strong>Regla 23, SMBv1.</strong> A PowerShell com a administrador:
+<pre>Get-SmbServerConfiguration | Select-Object EnableSMB1Protocol   # ha de ser False
+Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force
+Get-WindowsFeature FS-SMB1*
+Uninstall-WindowsFeature FS-SMB1     # només si surt Installed; després, reiniciar</pre>
+        Pot ser que ja sigui <code>False</code> sense haver tocat res: les versions recents no instal·len SMBv1. En aquest cas, n'hi ha prou de dir-ho.</li>
+      <li><strong>Regla 25, tallafocs.</strong> Crea la regla d'RDP <strong>abans</strong> de bloquejar, o et pots quedar fora si hi entres en remot. Fes-ho des de la consola i canvia la IP per la teva:
+<pre># 1. Permetre RDP només des de la teva IP
+New-NetFirewallRule -DisplayName "RDP nomes admin" -Direction Inbound `
+  -Protocol TCP -LocalPort 3389 -RemoteAddress LA_TEVA_IP -Action Allow
+
+# 2. Desactivar les regles d'RDP de sèrie, que admeten qualsevol IP
+Disable-NetFirewallRule -Group "@FirewallAPI.dll,-28752"
+
+# 3. Activar els tres perfils i bloquejar l'entrada per defecte
+Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True -DefaultInboundAction Block
+
+# 4. Comprovar
+Get-NetFirewallProfile | Select-Object Name, Enabled, DefaultInboundAction</pre>
+        Captura del pas 4. L'enunciat també vol el ping bloquejat: prova <code>ping</code> des d'un altre equip i no ha de respondre. Si respon, desactiva a <code>wf.msc</code> → <em>Inbound Rules</em> les regles d'<em>Echo Request - ICMPv4-In</em>.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="serveis">
+  <h2><b>5</b>Serveis</h2>
+  <p>Regla 26: a <code>services.msc</code>, aturar el <strong>Print Spooler</strong> i posar-lo en <em>Disabled</em>. És el servei de la vulnerabilitat PrintNightmare, i un servidor que no imprimeix no el necessita.</p>
+<pre>Stop-Service Spooler -Force
+Set-Service  Spooler -StartupType Disabled
+Get-Service  Spooler | Select-Object Name, Status, StartType</pre>
+  <figure>
+    <img src="img/a1-spooler.png" alt="Propietats del Print Spooler amb Startup type Disabled i estat Stopped" loading="lazy">
+    <figcaption>Print Spooler aturat i deshabilitat.</figcaption>
+  </figure>
+  <p>L'enunciat en demana dos més. A la pràctica: <strong>Windows Audio</strong>, perquè una màquina virtual que fa de servidor no necessita so, i <strong>Plug and Play</strong>.</p>
+  <div class="falta"><strong>Falta a la teva entrega</strong>
+    <ul>
+      <li><strong>Plug and Play no és un bon servei per desactivar.</strong> No és només per a USB: detecta i gestiona tot el maquinari, també el virtual. La seva descripció ja avisa que aturar-lo afecta el sistema, i l'execució automàtica la cobreix la regla 21. Torna'l a <em>Manual</em> i reinicia:
+<pre>Set-Service PlugPlay -StartupType Manual
+Start-Service PlugPlay</pre></li>
+      <li><strong>Tria'n un altre.</strong> Mira quins d'aquests tens i en quin estat:
+<pre>Get-Service bthserv, MapsBroker, lfsvc -ErrorAction SilentlyContinue |
+  Select-Object Name, DisplayName, Status, StartType</pre>
+        Són Bluetooth, mapes descarregats i geolocalització. Agafa'n un que no estigui ja en <em>Disabled</em>. Per exemple, el Bluetooth:
+<pre>Stop-Service bthserv -Force
+Set-Service  bthserv -StartupType Disabled
+Get-Service  bthserv | Select-Object Name, Status, StartType</pre>
+        Captura de les propietats del servei a <code>services.msc</code>, com la del Print Spooler. Justificació, segons quin triïs:
+        <p><em>He desactivat Bluetooth Support Service perquè la màquina virtual no té cap adaptador Bluetooth i no s'hi connectarà cap dispositiu sense fils. Un servei que no es fa servir només afegeix superfície d'atac.</em></p>
+        <p><em>He desactivat Downloaded Maps Manager perquè només dona mapes descarregats a les aplicacions, i un servidor no en necessita. Així hi ha un servei menys en marxa i menys superfície d'atac.</em></p></li>
+      <li><strong>Windows Audio.</strong> La captura està bé, però la frase de la pàg. 8 queda trencada. Versió corregida:
+        <p><em>He desactivat Windows Audio perquè el servidor és una màquina virtual i no necessitem so per administrar-lo. Com menys serveis hi ha en marxa, menys punts possibles d'atac.</em></p></li>
+    </ul>
+  </div>
+</section>
+
+<section id="pendent">
+  <h2><b>6</b>Llista del que falta per entregar</h2>
+  <ol class="steps">
+    <li>Omplir <strong>nom i cognoms</strong> i <strong>data</strong> a la capçalera (pàg. 1): tots dos són buits.</li>
+    <li>Regla 10: posar el títol del missatge i repetir la captura.</li>
+    <li>Regla 3: reanomenar el grup a <code>Admins_Remots</code>, afegir-hi el teu usuari i fer la captura.</li>
+    <li>Regla 4: canviar a <em>Local account</em> o escriure la justificació.</li>
+    <li>Tornar Plug and Play a <em>Manual</em>, desactivar un altre servei i canviar captura i justificació.</li>
+    <li>Refer la frase de Windows Audio (pàg. 8).</li>
+    <li>Recomanable, no exigit: captures de les regles 23 (SMBv1) i 25 (tallafocs).</li>
+    <li>Opcional: les regles 17 i 20 tampoc no es veuen; amb <code>auditpol /get /category:*</code> surten totes dues. Al 4625 de la pàg. 5, baixa fins que es vegin el compte i la IP, que són les dades que esmenta el teu text.</li>
+  </ol>
+</section>
+</main>
+</body>
+</html>

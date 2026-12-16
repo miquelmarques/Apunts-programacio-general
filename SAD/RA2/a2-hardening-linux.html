@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAD RA2 A2: Hardening de servidors Linux</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Mateix estil que la resta d'apunts del repositori */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--red:light-dark(#e4002b,#ff4d5e);--grey:light-dark(#f2f2f2,#1b1b1b);--line:light-dark(#d6d6d6,#333);--mute:light-dark(#5a5a5a,#a5a5a5)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:0}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+header{border-top:10px solid var(--ink);padding:clamp(24px,4vw,56px) max(4vw,16px) 8px}
+header .in,main{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,50px)}
+h1 span{color:var(--red)}
+.sub{margin:12px 0 0;color:var(--mute);max-width:70ch}
+main{padding:0 max(4vw,16px) 48px}
+section{border-top:4px solid var(--ink);margin-top:40px;padding-top:16px}
+h2{font-size:clamp(22px,3vw,30px);margin-bottom:12px}
+h2 b{color:var(--red);margin-right:10px}
+h3{font-size:18px;margin:22px 0 8px}
+p,li{max-width:78ch}
+figure{margin:16px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);display:block}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+pre{background:var(--grey);padding:12px 14px;font-size:13.5px;line-height:1.5;overflow-x:auto;margin:10px 0}
+p code,li code,td code{background:var(--grey);padding:1px 5px;font-size:.9em}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:9px 8px;font-size:15px}
+thead th{border-bottom:3px solid var(--ink)}
+.scroll{overflow-x:auto}
+.note{border-left:6px solid var(--red);padding:8px 14px;background:var(--grey);margin:14px 0}
+ol.steps li{margin-bottom:8px}
+.del{color:var(--mute);text-decoration:line-through}
+.add{color:var(--red);font-weight:600}
+figure img{width:auto;max-width:100%}
+.index{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;list-style:none;margin:18px 0 0}
+.falta{border:2px solid var(--red);padding:10px 16px;margin:18px 0}
+.falta>strong:first-child{color:var(--red);display:block;margin-bottom:4px}
+.falta p,.falta ul{margin:6px 0}
+.ok{font-weight:600}.ko{color:var(--red);font-weight:600}
+a{color:inherit;text-decoration-color:var(--red);text-underline-offset:3px}
+p code,li code,td code{overflow-wrap:anywhere}
+@media print{section{break-inside:auto}pre,figure,.falta{break-inside:avoid}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="in">
+    <h1>Hardening de Linux<br><span>25 regles del CIS Benchmark, Lynis i GRUB</span></h1>
+    <p class="sub">Activitat 2 de la RA2 de SAD, per a Ubuntu o Debian Server. És una guia per fer la pràctica: ordres, comprovació de cada bloc i captures que cal entregar.</p>
+    <ul class="index"><li><a href="#estat">1. Què hi ha fet i què falta</a></li><li><a href="#abans">2. Abans de començar</a></li><li><a href="#ssh">3. Bloc 1: SSH (7 regles)</a></li><li><a href="#tallafocs">4. Bloc 2: tallafocs i serveis (5 regles)</a></li><li><a href="#nucli">5. Bloc 3: paràmetres del nucli (5 regles)</a></li><li><a href="#permisos">6. Bloc 4: permisos i umask (4 regles)</a></li><li><a href="#auditoria">7. Bloc 5: auditoria, registres i actualitzacions (4 regles)</a></li><li><a href="#lliurables">8. Lliurables</a></li><li><a href="#captures">9. Llista per entregar el PDF</a></li></ul>
+  </div>
+</header>
+
+<main>
+<section id="estat">
+  <h2><b>1</b>Què hi ha fet i què falta</h2>
+  <p>El document de l'activitat té només l'enunciat: no hi ha cap ordre, cap captura ni el nom i la data. De les pràctiques de la RA1 sí que pots aprofitar feina de Linux, però no compta com a cap de les 25 regles.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Part</th><th>Estat</th><th>Què falta</th></tr></thead>
+    <tbody>
+      <tr><td>Capçalera</td><td class="ko">Falta</td><td>Nom, cognoms i data</td></tr>
+      <tr><td>Bloc 1. SSH (7 regles)</td><td class="ko">Falta</td><td>Aplicar i captura de <code>sshd -T</code></td></tr>
+      <tr><td>Bloc 2. Tallafocs i serveis (5)</td><td class="ko">Falta</td><td>Aplicar i captura de <code>ufw status verbose</code></td></tr>
+      <tr><td>Bloc 3. Nucli (5)</td><td class="ko">Falta</td><td>Aplicar i captura de <code>sysctl</code></td></tr>
+      <tr><td>Bloc 4. Permisos i umask (4)</td><td class="ko">Falta</td><td>Aplicar i captura de <code>stat</code> i <code>umask</code></td></tr>
+      <tr><td>Bloc 5. Auditoria i actualitzacions (4)</td><td class="ko">Falta</td><td>Aplicar i captura d'<code>auditctl -l</code></td></tr>
+      <tr><td>Lliurables 1 a 4</td><td class="ko">Falta</td><td>Reinici, proves SSH, Lynis inicial, GRUB i Lynis final</td></tr>
+    </tbody>
+  </table></div>
+  <h3>El que ja tens fet de Linux</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Fet a la RA1</th><th>Com t'ajuda aquí</th></tr></thead>
+    <tbody>
+      <tr><td><a href="../RA1/a1-hardening-acces.html#linux-contrasenyes">Caducitat i longitud de contrasenyes</a></td><td>Complementa el bloc SSH. Lynis també mira la política de contrasenyes.</td></tr>
+      <tr><td><a href="../RA1/a1-hardening-acces.html#linux-bloqueig">Bloqueig amb <code>pam_faillock</code></a></td><td>Compte en fer proves SSH: tres contrasenyes errònies bloquegen l'usuari.</td></tr>
+      <tr><td><a href="../RA1/a1-hardening-acces.html#linux-auditoria"><code>journalctl</code></a></td><td>La mateixa eina ensenya els accessos SSH rebutjats.</td></tr>
+      <tr><td><a href="../RA1/a3-criptografia-aplicada.html#apache">Apache amb TLS 1.2 i 1.3</a></td><td>Si és la mateixa màquina, has d'obrir 80 i 443 a UFW.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="abans">
+  <h2><b>2</b>Abans de començar</h2>
+  <ol class="steps">
+    <li><strong>Fes una instantània</strong> de la màquina virtual.</li>
+    <li>Entra per la <strong>consola</strong> de la màquina, no només per SSH. Les regles 1.6 i 2.2 et poden deixar fora.</li>
+    <li>Passa Lynis <strong>ara</strong>, abans de tocar res. L'enunciat el demana després de les 25 regles, però amb aquesta mesura extra podràs ensenyar quant ha millorat tot plegat.</li>
+  </ol>
+<pre>sudo apt update
+sudo apt install -y openssh-server lynis
+sudo lynis audit system --quick | tee ~/lynis-0-abans.txt</pre>
+  <p>El <a href="codi/comprova-hardening.sh">script <code>comprova-hardening.sh</code></a> diu quines regles compleixes i quines et falten. Només llegeix, no canvia res:</p>
+<pre>sudo bash comprova-hardening.sh</pre>
+</section>
+
+<section id="ssh">
+  <h2><b>3</b>Bloc 1: SSH (7 regles)</h2>
+  <p>Primer el grup, amb el teu usuari a dins. <strong>Si et saltes aquest pas, ningú podrà entrar per SSH.</strong></p>
+<pre>sudo groupadd -f sshusers
+sudo usermod -aG sshusers $USER
+getent group sshusers                 # hi has de sortir</pre>
+  <p>Després, totes les opcions en un sol fitxer:</p>
+<pre>sudo nano /etc/ssh/sshd_config.d/00-hardening.conf</pre>
+<pre>PermitRootLogin no
+MaxAuthTries 4
+X11Forwarding no
+ClientAliveInterval 300
+ClientAliveCountMax 0
+AllowGroups sshusers
+Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr</pre>
+<pre>sudo chown root:root /etc/ssh/sshd_config /etc/ssh/sshd_config.d/00-hardening.conf
+sudo chmod 600 /etc/ssh/sshd_config /etc/ssh/sshd_config.d/00-hardening.conf
+sudo sshd -t &amp;&amp; sudo systemctl restart ssh     # només reinicia si la sintaxi és bona</pre>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th>Regla</th><th>Per què</th></tr></thead>
+    <tbody>
+      <tr><td>1.1</td><td><code>sshd_config</code> 600, root:root</td><td>Només root llegeix i canvia la configuració</td></tr>
+      <tr><td>1.2</td><td><code>PermitRootLogin no</code></td><td>S'entra amb un usuari propi i s'escala amb <code>sudo</code>, que queda registrat</td></tr>
+      <tr><td>1.3</td><td><code>MaxAuthTries 4</code></td><td>Menys intents per connexió</td></tr>
+      <tr><td>1.4</td><td><code>X11Forwarding no</code></td><td>Un servidor no necessita finestres remotes</td></tr>
+      <tr><td>1.5</td><td><code>ClientAliveInterval 300</code>, <code>CountMax 0</code></td><td>Sessions abandonades (llegeix l'avís)</td></tr>
+      <tr><td>1.6</td><td><code>AllowGroups sshusers</code></td><td>Només entra qui és al grup</td></tr>
+      <tr><td>1.7</td><td><code>Ciphers</code> sense CBC ni 3DES</td><td>Només xifrats actuals</td></tr>
+    </tbody>
+  </table></div>
+  <div class="falta"><strong>Compte amb la regla 1.5</strong>
+    <p>L'enunciat demana <code>ClientAliveCountMax 0</code> per tancar sessions inactives, però en OpenSSH actual el 0 fa el contrari: segons <code>man sshd_config</code>, <em>desactiva</em> la desconnexió. Comenta-ho al professor. Amb <code>ClientAliveCountMax 3</code> sí que es tallen les connexions que no responen (al cap d'uns 15 minuts).</p>
+    <p>Cap dels dos valors tanca la sessió d'algú que està connectat però no escriu. Per a això hi ha <code>TMOUT=900</code> a <code>/etc/profile.d/</code>, que tanca el bash inactiu.</p>
+  </div>
+  <p><strong>Comprovació i captura:</strong></p>
+<pre>sudo sshd -T | grep -Ei '^(permitroot|maxauth|x11forwarding|clientalive|allowgroups|ciphers)'
+stat -c '%a %U:%G %n' /etc/ssh/sshd_config</pre>
+  <div class="note"><code>sshd -T</code> ensenya el que SSH aplica de veritat. És més fiable que mirar el fitxer: si una opció surt dues vegades, guanya la primera que es llegeix, i els fitxers de <code>sshd_config.d/</code> es llegeixen abans.</div>
+</section>
+
+<section id="tallafocs">
+  <h2><b>4</b>Bloc 2: tallafocs i serveis (5 regles)</h2>
+  <p>L'ordre és important: primer es permet SSH i després s'activa el tallafocs.</p>
+<pre># 2.1 i 2.2
+sudo apt install -y ufw
+sudo ufw allow OpenSSH
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+
+# 2.3 Loopback: permès per la interfície lo, denegat si ve de fora
+sudo ufw allow in on lo
+sudo ufw allow out on lo
+sudo ufw deny in from 127.0.0.0/8
+sudo ufw deny in from ::1
+
+sudo ufw enable
+
+# 2.4 Avahi (si no està instal·lat, la regla ja es compleix)
+sudo systemctl disable --now avahi-daemon.socket avahi-daemon.service
+
+# 2.5 Protocol DCCP
+printf 'install dccp /bin/false\nblacklist dccp\n' | sudo tee /etc/modprobe.d/dccp.conf</pre>
+  <div class="note">Si hi tens Apache: <code>sudo ufw allow 80,443/tcp</code>. Si SSH no va pel port 22, permet el port real en lloc d'<code>OpenSSH</code>.</div>
+  <p><strong>Comprovació i captura:</strong></p>
+<pre>sudo ufw status verbose
+systemctl is-active avahi-daemon      # inactive
+sudo modprobe dccp                    # ha de donar error
+lsmod | grep dccp                     # no ha de sortir res</pre>
+</section>
+
+<section id="nucli">
+  <h2><b>5</b>Bloc 3: paràmetres del nucli (5 regles)</h2>
+<pre>sudo nano /etc/sysctl.d/60-hardening.conf</pre>
+<pre># 3.1 No fer de router
+net.ipv4.ip_forward = 0
+# 3.2 No acceptar redireccions ICMP
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv6.conf.default.accept_redirects = 0
+# 3.3 Ignorar pings a broadcast (atac Smurf)
+net.ipv4.icmp_echo_ignore_broadcasts = 1
+# 3.4 Descartar paquets amb origen falsificat
+net.ipv4.conf.all.rp_filter = 1
+net.ipv4.conf.default.rp_filter = 1
+# 3.5 Protecció contra SYN flood
+net.ipv4.tcp_syncookies = 1</pre>
+<pre>sudo sysctl --system</pre>
+  <div class="note">Amb <code>ip_forward = 0</code>, Docker i Containerlab es queden sense xarxa cap a fora. Fes la pràctica en una màquina que no els tingui.</div>
+  <p><strong>Comprovació i captura:</strong></p>
+<pre>sysctl net.ipv4.ip_forward net.ipv4.conf.all.accept_redirects \
+  net.ipv4.icmp_echo_ignore_broadcasts net.ipv4.conf.all.rp_filter net.ipv4.tcp_syncookies</pre>
+</section>
+
+<section id="permisos">
+  <h2><b>6</b>Bloc 4: permisos i umask (4 regles)</h2>
+<pre># 4.1 i 4.2
+sudo chown root:root /etc/passwd /etc/group
+sudo chmod 644 /etc/passwd /etc/group
+
+# 4.3 Sticky bit: primer mirar, després aplicar
+sudo find / -xdev -type d -perm -0002 ! -perm -1000
+sudo find / -xdev -type d -perm -0002 ! -perm -1000 -exec chmod a+t {} +
+
+# 4.4 umask
+echo 'umask 027' | sudo tee /etc/profile.d/60-umask.sh
+sudo sed -i 's/^UMASK.*/UMASK 027/' /etc/login.defs</pre>
+  <div class="scroll"><table>
+    <thead><tr><th>umask</th><th>Fitxers nous</th><th>Directoris nous</th></tr></thead>
+    <tbody>
+      <tr><td>022 (habitual)</td><td>644</td><td>755</td></tr>
+      <tr><td><strong>027</strong></td><td>640</td><td>750: la resta d'usuaris no hi té cap accés</td></tr>
+    </tbody>
+  </table></div>
+  <p>El sticky bit fa que, en un directori on tothom escriu (com <code>/tmp</code>), cadascú només pugui esborrar els seus fitxers. <code>-xdev</code> no surt de la partició: si tens <code>/home</code> o <code>/var</code> a part, repeteix l'ordre allà.</p>
+  <p><strong>Comprovació i captura</strong> (tanca la sessió i torna a entrar abans):</p>
+<pre>stat -c '%a %U:%G %n' /etc/passwd /etc/group
+umask                                 # 0027
+touch prova &amp;&amp; stat -c '%a' prova     # 640</pre>
+</section>
+
+<section id="auditoria">
+  <h2><b>7</b>Bloc 5: auditoria, registres i actualitzacions (4 regles)</h2>
+  <h3>5.1 i 5.2. <code>auditd</code> i vigilància de sudo</h3>
+<pre>sudo apt install -y auditd
+sudo systemctl enable --now auditd
+
+# Que sudo escrigui a /var/log/sudo.log (per defecte el fitxer no existeix)
+echo 'Defaults logfile="/var/log/sudo.log"' | sudo tee /etc/sudoers.d/60-log
+sudo chmod 440 /etc/sudoers.d/60-log
+sudo visudo -c                        # tot ha de dir "parsed OK"
+
+sudo nano /etc/audit/rules.d/50-hardening.rules</pre>
+<pre>-w /etc/sudoers -p wa -k scope
+-w /etc/sudoers.d/ -p wa -k scope
+-w /var/log/sudo.log -p wa -k sudo_log_file
+-a always,exit -F arch=b64 -C euid!=uid -F auid!=unset -S execve -k user_emulation
+-a always,exit -F arch=b32 -C euid!=uid -F auid!=unset -S execve -k user_emulation</pre>
+<pre>sudo augenrules --load
+sudo auditctl -l</pre>
+  <p><code>-w</code> és el fitxer vigilat, <code>-p wa</code> vol dir escriptures i canvis d'atributs, i <code>-k</code> és l'etiqueta per buscar-ho. Les dues últimes línies registren els programes executats amb la identitat d'un altre usuari, com passa amb <code>sudo</code>.</p>
+  <h3>5.3. Permisos de <code>/var/log</code></h3>
+<pre>sudo find /var/log -type f ! -name 'wtmp*' ! -name 'btmp*' ! -name 'lastlog*' \
+  -exec chmod u-x,g-wx,o-rwx {} +</pre>
+  <p><code>wtmp</code>, <code>btmp</code> i <code>lastlog</code> queden fora perquè el sistema hi necessita el grup <code>utmp</code>. Quan els registres roten, <code>logrotate</code> els crea amb els permisos que digui la seva línia <code>create</code>: torna-ho a comprovar al cap d'uns dies.</p>
+  <h3>5.4. Actualitzacions automàtiques</h3>
+<pre>sudo apt install -y unattended-upgrades
+printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' \
+  | sudo tee /etc/apt/apt.conf.d/20auto-upgrades
+sudo systemctl enable --now unattended-upgrades</pre>
+  <p><strong>Comprovació i captura:</strong></p>
+<pre>systemctl is-active auditd
+sudo ausearch -k user_emulation -i | tail
+sudo tail -3 /var/log/sudo.log
+sudo find /var/log -type f -perm /0137   # només wtmp, btmp i lastlog
+sudo unattended-upgrade --dry-run --debug | tail -5</pre>
+</section>
+
+<section id="lliurables">
+  <h2><b>8</b>Lliurables</h2>
+  <h3>1. Persistència després de reiniciar</h3>
+<pre>sudo reboot
+# en tornar a entrar:
+uptime
+sudo bash comprova-hardening.sh</pre>
+  <h3>2. Proves d'accés SSH</h3>
+  <p>Al servidor, crea un usuari que <strong>no</strong> sigui del grup:</p>
+<pre>sudo adduser forabord</pre>
+  <p>Des d'una altra màquina, una captura de cada prova:</p>
+<pre>ssh el_teu_usuari@IP_SERVIDOR     # entra
+ssh root@IP_SERVIDOR              # Permission denied
+ssh forabord@IP_SERVIDOR          # Permission denied, encara que la contrasenya sigui bona
+ssh -c aes256-cbc el_teu_usuari@IP_SERVIDOR   # no matching cipher found</pre>
+  <p>I al servidor, la prova que el motiu és el grup i no la contrasenya:</p>
+<pre>sudo journalctl -u ssh | grep 'not allowed'
+# User forabord from ... not allowed because none of user's groups are listed in AllowGroups</pre>
+  <p>En acabar: <code>sudo deluser --remove-home forabord</code>.</p>
+  <h3>3. Lynis inicial</h3>
+  <p>Amb les 25 regles aplicades i <strong>abans</strong> de tocar GRUB:</p>
+<pre>sudo lynis audit system --quick | tee ~/lynis-1-inicial.txt
+sudo grep -E '^(hardening_index|warning\[\])' /var/log/lynis-report.dat</pre>
+  <h3>4. GRUB (CIS 1.4.2) i Lynis final</h3>
+<pre>stat -c '%a %U:%G' /boot/grub/grub.cfg      # abans
+sudo chown root:root /boot/grub/grub.cfg
+sudo chmod 600 /boot/grub/grub.cfg
+stat -c '%a %U:%G' /boot/grub/grub.cfg      # 600 root:root
+
+sudo lynis audit system --quick | tee ~/lynis-2-final.txt
+sudo grep -E '^(hardening_index|warning\[\])' /var/log/lynis-report.dat
+grep -i 'grub.cfg' ~/lynis-1-inicial.txt ~/lynis-2-final.txt</pre>
+  <p><code>grub.cfg</code> pot contenir el hash de la contrasenya de GRUB i els paràmetres d'arrencada. Lynis en comprova els permisos a l'apartat <em>File Permissions</em>.</p>
+  <p>Omple aquesta taula amb els teus resultats:</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Mesura</th><th>Hardening Index</th><th>Warnings</th></tr></thead>
+    <tbody>
+      <tr><td>0. Abans de tot (extra)</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+      <tr><td>1. Amb les 25 regles</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+      <tr><td>2. Amb GRUB protegit</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note">Entre l'1 i el 2 només canvia un fitxer, així que la nota pot pujar molt poc o gens. Si <code>grub.cfg</code> ja era 600 o 400 de sèrie, digues-ho: també és una resposta correcta.</div>
+</section>
+
+<section id="captures">
+  <h2><b>9</b>Llista per entregar el PDF</h2>
+  <ul>
+    <li>Nom, cognoms i data a la capçalera.</li>
+    <li>SSH: <code>sshd -T</code> filtrat i <code>stat</code> del fitxer.</li>
+    <li>UFW: <code>ufw status verbose</code>, i l'error de <code>modprobe dccp</code>.</li>
+    <li>Nucli: sortida de <code>sysctl</code>.</li>
+    <li>Permisos: <code>stat</code>, <code>umask</code> i el <code>find</code> del sticky bit sense resultats.</li>
+    <li>Auditoria: <code>auditctl -l</code>, <code>/var/log/sudo.log</code> i <code>unattended-upgrades</code>.</li>
+    <li>Reinici: <code>uptime</code> i el script de comprovació.</li>
+    <li>SSH des de fora: usuari autoritzat, root i usuari fora del grup.</li>
+    <li>Lynis inicial, canvi de GRUB, Lynis final i comparació.</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>
